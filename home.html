@@ -3942,6 +3942,37 @@ a:active {
 }
 
 
+.screen-client-send .client-form-template-edit{
+  position:absolute;left:566px;top:753px;z-index:10;width:194px;height:29px;
+  background:#e2e9ff;color:#173e88;border:1px solid #789bd8;border-radius:5px;
+  font:600 16px/1.2 Inter,'Noto Sans JP',sans-serif;cursor:pointer;
+}
+.screen-client-send .client-form-template-edit[hidden]{display:none!important}
+.screen-client-send .client-form-template-status{
+  position:absolute;left:40px;top:297px;width:720px;min-height:18px;
+  font-size:13px;line-height:1.35;color:#335d8b;z-index:4;pointer-events:none;
+}
+#clientFormTemplateDialog{
+  width:min(850px,94vw);max-width:94vw;max-height:90vh;overflow:auto;
+  border:1px solid #96a8d5;border-radius:12px;background:#fff;color:#172344;
+  padding:24px 28px;box-sizing:border-box;box-shadow:0 20px 60px #0004;
+  font:16px/1.5 Inter,'Noto Sans JP',sans-serif;
+}
+#clientFormTemplateDialog::backdrop{background:rgba(14,28,52,.57)}
+#clientFormTemplateDialog h2{font-size:25px;margin:0 0 12px}
+#clientFormTemplateDialog p{font-size:15px;line-height:1.5;margin:0 0 14px}
+#clientFormTemplateDialog textarea{
+  display:block;width:100%;min-height:300px;height:52vh;max-height:58vh;
+  resize:vertical;padding:12px 14px;font:16px/1.65 'Noto Sans JP',sans-serif;
+  border:2px solid #a7b7d9;border-radius:7px;box-sizing:border-box;background:#fff;color:#152341;
+}
+#clientFormTemplateError{color:#b42335!important;min-height:24px;margin:9px 0!important}
+#clientFormTemplateDialog .client-form-template-actions{display:flex;gap:12px;justify-content:flex-end}
+#clientFormTemplateDialog button{min-height:43px;padding:8px 18px;border:1px solid #5576b9;
+  border-radius:6px;background:#f1f4ff;color:#173e88;font:600 16px 'Noto Sans JP',sans-serif;cursor:pointer}
+#clientFormTemplateDialog button[type=submit]{background:#2e60cb;color:#fff}
+#clientFormTemplateDialog button:disabled{opacity:.55;cursor:default}
+
 /* v26: These 3 reference-only fields are intentionally not copyable. */
 .screen-client-send .client-form-control:is(
   [for="clientPhone"],
@@ -7964,6 +7995,20 @@ line-height: 1.5 !important;
 工藤</textarea>
           </label>
           </div>
+          <button type="button" id="clientFormEdit" class="client-form-template-edit" hidden>共通文面を編集</button>
+          <div id="clientFormTemplateStatus" class="client-form-template-status" role="status" aria-live="polite"></div>
+          <dialog id="clientFormTemplateDialog" aria-labelledby="clientFormTemplateTitle">
+            <form id="clientFormTemplateForm">
+              <h2 id="clientFormTemplateTitle">お問い合わせフォームの共通文面</h2>
+              <p>この文面を保存すると、同じ支部の全員の「フォームを送る」に反映されます。フォームの送信は自動実行されません。</p>
+              <textarea id="clientFormTemplateEditor" aria-label="お問い合わせフォームの共通文面" maxlength="16000" spellcheck="false" required></textarea>
+              <p id="clientFormTemplateError" role="alert"></p>
+              <div class="client-form-template-actions">
+                <button type="button" id="clientFormTemplateCancel">キャンセル</button>
+                <button type="submit" id="clientFormTemplateSave">保存して全員に反映</button>
+              </div>
+            </form>
+          </dialog>
 
           <!-- 登録済みフォームはEdge右側／検索だけはtarget="_blank"で新規タブ -->
           <a id="clientOpenTarget" class="client-edge-link is-disabled"
@@ -10173,15 +10218,107 @@ let identityRefreshInFlight=null;
 let identityEpoch=0;
 let inquiryProfile=null;
 let inquiryTemplate=null;
+const clientFormSharedState={body:null,updatedAt:'',updatedBy:'',canEdit:false,busy:false,
+  region:'',requestId:0};
 function renderInquiryIdentity(){
   const field=document.getElementById('clientNameKanji');
   if(!field)return;
   field.value='工藤廉汰';
   document.getElementById('clientNameKana').value='くどうれんた';
   document.getElementById('clientNameKatakana').value='クドウレンタ';
-  document.getElementById('clientMessage').value=document.getElementById('clientMessage').defaultValue;
+  const message=document.getElementById('clientMessage');
+  if(message)message.value=clientFormSharedState.region===state.region?(clientFormSharedState.body??message.defaultValue):message.defaultValue;
 }
-async function refreshInquiryProfile(){renderInquiryIdentity();}
+function clientFormSharedStatus(text,error=false){
+  const el=document.getElementById('clientFormTemplateStatus');
+  if(el){el.textContent=text||'';el.style.color=error?'#b42335':'#335d8b';}
+}
+function clientFormSharedCanEdit(){
+  return clientFormSharedState.canEdit && state.preferredRegion && state.region===state.preferredRegion;
+}
+function clientFormSharedApply(data,region){
+  if(region!==state.region)return;
+  const body=typeof data.body_template==='string'?data.body_template:null;
+  const wasSet=clientFormSharedState.region===region;
+  const changed=!wasSet||clientFormSharedState.updatedAt!==(data.updated_at||'');
+  clientFormSharedState.region=region;
+  clientFormSharedState.body=body;
+  clientFormSharedState.updatedAt=data.updated_at||'';
+  clientFormSharedState.updatedBy=data.updated_by||'';
+  clientFormSharedState.canEdit=Boolean(data.can_edit);
+  const button=document.getElementById('clientFormEdit');
+  if(button){button.hidden=!clientFormSharedCanEdit();button.disabled=clientFormSharedState.busy;}
+  const textarea=document.getElementById('clientMessage');
+  if(textarea)textarea.value=body??textarea.defaultValue;
+  if(changed&&wasSet&&state.currentScreen==='client-send')clientFormSharedStatus('共通文面の最新版を反映しました。');
+  else if(state.currentScreen==='client-send')clientFormSharedStatus(clientFormSharedCanEdit()?'共通文面は同じ支部の全員に反映されます。':'共通文面を表示中。');
+}
+async function clientFormSharedLoad(quiet=false){
+  const region=String(state.region||'kanto');
+  const requestId=++clientFormSharedState.requestId;
+  const editor=document.getElementById('clientFormTemplateDialog');
+  if(editor?.open)return;
+  if(clientFormSharedState.region!==region){
+    const button=document.getElementById('clientFormEdit');if(button)button.hidden=true;
+    const message=document.getElementById('clientMessage');if(message)message.value=message.defaultValue;
+  }
+  if(!quiet)clientFormSharedStatus('共通文面を取得しています…');
+  try{
+    const data=await portalFetch('/api/client/form-template');
+    if(requestId!==clientFormSharedState.requestId||region!==state.region)return;
+    if(editor?.open)return;
+    clientFormSharedApply(data,region);
+  }catch(err){
+    if(requestId!==clientFormSharedState.requestId||region!==state.region)return;
+    document.getElementById('clientFormEdit').hidden=true;
+    clientFormSharedStatus('共通文面を取得できません：'+(err.message||err),true);
+  }
+}
+async function refreshInquiryProfile(){renderInquiryIdentity();await clientFormSharedLoad();}
+function clientFormSharedOpenEditor(){
+  if(!clientFormSharedCanEdit()||clientFormSharedState.busy)return;
+  const dialog=document.getElementById('clientFormTemplateDialog');
+  const textarea=document.getElementById('clientFormTemplateEditor');
+  textarea.value=clientFormSharedState.body??document.getElementById('clientMessage').defaultValue;
+  document.getElementById('clientFormTemplateError').textContent='';
+  dialog.showModal();
+}
+async function clientFormSharedSave(event){
+  event.preventDefault();
+  if(!clientFormSharedCanEdit()||clientFormSharedState.busy)return;
+  const dialog=document.getElementById('clientFormTemplateDialog');
+  const status=document.getElementById('clientFormTemplateError');
+  const save=document.getElementById('clientFormTemplateSave');
+  const raw=document.getElementById('clientFormTemplateEditor').value.replace(/\r\n?/g,'\n').trim();
+  if(!raw||raw.length>16000){status.textContent='本文は1〜16000文字で入力してください。';return;}
+  const region=state.region;
+  clientFormSharedState.busy=true;save.disabled=true;
+  status.textContent='保存中…';
+  try{
+    const data=await portalFetch('/api/client/form-template',{method:'POST',body:{body_template:raw,updated_at:clientFormSharedState.updatedAt}});
+    if(region!==state.region){dialog.close();return;}
+    clientFormSharedApply(data,region);
+    dialog.close();
+    clientFormSharedStatus('保存しました。同じ支部の全員の文面に反映されます。');
+    showToast('お問い合わせフォームの共通文面を保存しました');
+  }catch(err){
+    status.textContent=err.message||'共通文面を保存できませんでした。';
+  }finally{
+    clientFormSharedState.busy=false;save.disabled=false;
+    const button=document.getElementById('clientFormEdit');if(button)button.disabled=false;
+  }
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('clientFormEdit')?.addEventListener('click',clientFormSharedOpenEditor);
+  document.getElementById('clientFormTemplateCancel')?.addEventListener('click',()=>document.getElementById('clientFormTemplateDialog').close());
+  document.getElementById('clientFormTemplateForm')?.addEventListener('submit',event=>void clientFormSharedSave(event));
+  window.setInterval(()=>{
+    if(state.currentScreen==='client-send'&&document.visibilityState==='visible'&&!clientFormSharedState.busy)void clientFormSharedLoad(true);
+  },30000);
+  window.addEventListener('focus',()=>{
+    if(state.currentScreen==='client-send'&&!clientFormSharedState.busy)void clientFormSharedLoad(true);
+  });
+});
 function applyPortalIdentity(user){
   if(!user?.email||String(user.email).trim().toLowerCase()!==userIdentity())return;
   const old=String(state.user?.name||'');
