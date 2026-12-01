@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -6315,6 +6315,7 @@ line-height: 1.5 !important;
   text-align:center!important;box-shadow:none!important;cursor:pointer;
 }
 
+.screen-client-staff-status #staffStatusReload { display:inline-flex !important; align-items:center; justify-content:center; background:#ecf3ff !important; border:1px solid #7799d5 !important; color:#174e96 !important; cursor:pointer; }
 </style>
 <style>
 
@@ -9502,7 +9503,7 @@ function wireActions() {
   for (const id of ['staffStatusDay','staffStatusWeek','staffStatusMonth']) {
     document.getElementById(id).addEventListener('change', () => void loadClientStaffStatus());
   }
-  document.getElementById('staffStatusReload').addEventListener('click', () => void loadClientStaffStatus());
+  document.getElementById('staffStatusReload').addEventListener('click', () => void loadClientStaffStatus(true));
   document.getElementById("clientMaterialsEmailScript")?.addEventListener("click", () => {
     const url = "https://docs.google.com/document/d/1UBLNps8_HvnP2osuw6eNcc1_80-dJSBuj_-408PjG48/edit?usp=sharing";
     if (!url) {
@@ -10975,7 +10976,7 @@ function initStaffStatusDates() {
     data[key]=el.value;
   }
 }
-async function loadClientStaffStatus() {
+async function loadClientStaffStatus(forceRefresh=false) {
   initStaffStatusDates();
   // Show the chosen date immediately, even while the API is loading.
   const selectedDayPreview=document.getElementById('staffStatusDay').value;
@@ -10990,6 +10991,7 @@ async function loadClientStaffStatus() {
   const seq=++data.requestSeq;
   const query=new URLSearchParams({region:state.region,day:document.getElementById('staffStatusDay').value,
     week:document.getElementById('staffStatusWeek').value,month:document.getElementById('staffStatusMonth').value});
+  if(forceRefresh)query.set('refresh','1');
   const statusScreen=document.querySelector('.screen-client-staff-status');
   statusScreen?.removeAttribute('data-staff-load-error');
   document.getElementById('staffStatusNote').classList.remove('is-warning');
@@ -10999,6 +11001,15 @@ async function loadClientStaffStatus() {
     if (seq!==data.requestSeq || state.currentScreen!=='client-staff-status') return;
     data.members=Array.isArray(response.members)?response.members:[];
     data.warning=String(response.warning||'');
+    const health=response.diagnostics||{};
+    if(Number(health.unassigned_rows)>0){
+      data.warning+=(data.warning?'　':'')+
+        `L列の担当者が空白の企業${Number(health.unassigned_rows).toLocaleString('ja-JP')}件は個人の実績に集計されません。`;
+    }
+    if(Number(health.unmatched_assigned_rows)>0){
+      data.warning+=(data.warning?'　':'')+
+        `担当者名が名簿と一致しない企業${Number(health.unmatched_assigned_rows).toLocaleString('ja-JP')}件があります。`;
+    }
     if(!data.members.some(p=>p.email===data.email)) {
       const myEmail=userIdentity()?.toLowerCase()||'';
       data.email=data.members.find(p=>p.email===myEmail)?.email||data.members[0]?.email||'';
@@ -12443,7 +12454,7 @@ async function portalFetch(path, options = {}) {
     const attempts=isGet?2:1;
     for(let attempt=0;attempt<attempts;attempt++){
       const controller=new AbortController();
-      const maxWait=Number(options.timeoutMs)|| (path.startsWith('/api/hr/boat-race')||path.startsWith('/api/client/staff-status')?25000:16000);
+      const maxWait=Number(options.timeoutMs)|| (path.startsWith('/api/client/staff-status')?40000:path.startsWith('/api/hr/boat-race')?25000:16000);
       const timeout=setTimeout(()=>controller.abort(),maxWait);
       let response, data;
       try{
@@ -18293,12 +18304,25 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-hr-boats .hr-boat-lane::before{left:128px !important}
 .screen-hr-boats .hr-boat-vessel{
   top:0 !important;left:calc(128px + var(--boat-progress) * (100% - 258px) / 100) !important;
-  min-width:115px !important;width:115px !important;height:85px !important;display:block !important;
-transform:translateY(var(--boat-dive,0px)) rotate(var(--boat-tilt,0deg)) !important;
-  transform-origin:20% 75% !important;opacity:var(--boat-opacity,1) !important;
+  min-width:115px !important;width:115px !important;height:85px !important;display:block !important;position:absolute !important;overflow:visible !important;
+  transform:translateY(var(--boat-dive,0px)) rotate(var(--boat-tilt,0deg)) !important;
+  transform-origin:24% 78% !important;opacity:var(--boat-opacity,1) !important;
   filter:none !important;transition:left .7s ease,transform .85s ease-in-out,opacity .85s ease-in-out !important;
 }
 .screen-hr-boats .hr-boat-vessel svg{width:115px !important;height:84px !important;overflow:visible !important}
+.screen-hr-boats .hr-boat-vessel::before{
+  content:'' !important;position:absolute !important;left:10px !important;right:2px !important;bottom:18px !important;height:10px !important;
+  background:radial-gradient(ellipse at 20% 45%,rgba(255,255,255,.45),rgba(255,255,255,0) 62%),linear-gradient(90deg,rgba(236,251,255,.18),rgba(255,255,255,.52),rgba(226,248,255,.14)) !important;
+  border-radius:50% !important;filter:blur(.2px) !important;opacity:.88 !important;z-index:2 !important;pointer-events:none !important;
+  transform:translateY(0) rotate(calc(var(--boat-tilt,0deg) * .18)) !important;
+}
+.screen-hr-boats .hr-boat-vessel::after{
+  content:'' !important;position:absolute !important;left:-8px !important;right:-10px !important;bottom:0 !important;height:31px !important;
+  background:radial-gradient(ellipse at 16% 2px,rgba(255,255,255,.65) 0 10px,rgba(255,255,255,0) 11px),radial-gradient(ellipse at 41% 4px,rgba(255,255,255,.42) 0 12px,rgba(255,255,255,0) 13px),radial-gradient(ellipse at 69% 5px,rgba(255,255,255,.35) 0 13px,rgba(255,255,255,0) 14px),linear-gradient(180deg,rgba(199,244,255,.88) 0%,rgba(80,179,212,.92) 27%,rgba(36,129,172,.96) 67%,rgba(21,92,135,.98) 100%) !important;
+  border-radius:52% 48% 58% 42% / 28% 28% 72% 72% !important;box-shadow:0 -1px 0 rgba(255,255,255,.55) inset,0 -7px 12px rgba(170,234,255,.18) inset !important;
+  z-index:3 !important;pointer-events:none !important;
+  transform:translateY(calc(3px + (var(--boat-dive,0px) * .18))) rotate(calc(var(--boat-tilt,0deg) * .08)) !important;
+}
 .screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset{transition:none !important}
 @media (prefers-reduced-motion:reduce){.screen-hr-boats .hr-boat-vessel{transition:none !important}}
 .screen-hr-boats .hr-boat-sunk{display:none !important}
@@ -18493,10 +18517,13 @@ transform:translateY(var(--boat-dive,0px)) rotate(var(--boat-tilt,0deg)) !import
   function applyBoatSinkStage(vessel,stage,instant=false){
     if(!vessel||!vessel.isConnected)return;
     const count=Math.max(0,Math.min(10,Math.round(Number(stage||0)*10)));
+    const tilt=Math.min(count,5)*12;
+    const dive=count<=5 ? count*5 : 25 + (count-5)*17;
+    const opacity=count<=8 ? 1 : Math.max(.68,1-(count-8)*.14);
     vessel.classList.toggle('hr-boat-instant-reset',instant);
-    vessel.style.setProperty('--boat-tilt',`${Math.min(count,5)*12}deg`);
-    vessel.style.setProperty('--boat-dive',`${Math.max(0,count-5)*22}px`);
-    vessel.style.setProperty('--boat-opacity',String(count<=5?1:Math.max(0,1-(count-5)*.19)));
+    vessel.style.setProperty('--boat-tilt',`${tilt}deg`);
+    vessel.style.setProperty('--boat-dive',`${dive}px`);
+    vessel.style.setProperty('--boat-opacity',String(opacity));
     if(instant)requestAnimationFrame(()=>requestAnimationFrame(()=>{
       if(vessel.isConnected)vessel.classList.remove('hr-boat-instant-reset');
     }));
