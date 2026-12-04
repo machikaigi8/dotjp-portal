@@ -7006,15 +7006,14 @@ line-height: 1.5 !important;
 <style>
 .screen-marketing .mark-other-region-notice{display:block;position:absolute;left:0;top:194px;width:530px;text-align:center;color:#25315e;font-size:26px;line-height:1.7;font-weight:600}
 .screen-marketing .mark-other-region-notice[hidden]{display:none!important}
-.screen-marketing.mark-other-region #markInfoPane{grid-template-columns:1fr;justify-content:center}
-.screen-marketing.mark-other-region #markInfoPane .mark-figma-chat,
+.screen-marketing.mark-other-region #markInfoPane{grid-template-columns:600px 530px;justify-content:normal}
 .screen-marketing.mark-other-region #markInfoPane .mark-url-label,
 .screen-marketing.mark-other-region #markViewingUrl,
 .screen-marketing.mark-other-region #markViewingMemo,
 .screen-marketing.mark-other-region #markInfoPane .mark-rating-title,
 .screen-marketing.mark-other-region #markInfoPane .mark-info-actions,
 .screen-marketing.mark-other-region #markInfoPane .mark-rating-row button[data-mark-rating]{display:none!important}
-.screen-marketing.mark-other-region #markInfoPane .mark-info-right{grid-column:1;justify-self:center;width:530px}
+.screen-marketing.mark-other-region #markInfoPane .mark-info-right{grid-column:2;justify-self:stretch;width:530px}
 .screen-marketing.mark-other-region #markInfoPane .mark-rating-row{top:332px;height:140px;width:530px;display:flex;justify-content:center;align-items:center}
 .screen-marketing.mark-other-region #markInfoPane .mark-archive-open{width:290px;height:112px}
 .screen-marketing .mark-archive-item.mark-archive-read-only{grid-template-columns:115px minmax(0,1fr) 125px}
@@ -7037,6 +7036,12 @@ line-height: 1.5 !important;
 .screen-cons-call .cons-student-field{font-size:14px!important}
 .screen-cons-call .cons-student-field input{min-height:31px!important;padding:4px 7px!important;font-size:15px!important}
 .screen-cons-call #consStudentAssignee{background:#f0f1fa!important}
+</style>
+<style>
+.screen-client-staff-status #staffStatusReload,
+.screen-client-staff-status #staffStatusNote {
+  display: none !important;
+}
 </style>
 </head>
 <body>
@@ -7151,13 +7156,13 @@ line-height: 1.5 !important;
               <button type="button" class="blue-menu" data-route="post">〒依頼出しPOST</button>
               <button type="button" class="blue-menu" data-route="schedule">スケジュール登録</button>
               <button id="hpEditButton" type="button" class="blue-menu">HPへの要望</button>
-              <button id="homeReviewButton" type="button" class="blue-menu" data-route="schedule-review">タスク予定確認</button>
+              <button id="homeReviewButton" type="button" class="blue-menu" data-route="representative-dashboard">代表</button>
             </div>
           </section>
 
           <section class="links-panel">
             <h2>リンク集</h2>
-            <button type="button" id="representativeDashboardEntry" class="home-manager-shortcut" data-route="representative-dashboard" hidden>代表画面</button>
+            <button type="button" id="representativeDashboardEntry" class="home-manager-shortcut" data-route="schedule-review">タスク予定確認</button>
             <button type="button" id="lineSettingsOpen" class="line-settings-entry" hidden>LINE連携</button>
 
             <button type="button" id="lineUnlinkEntry" class="line-unlink-entry" hidden>LINE連携を解除する</button>
@@ -7232,7 +7237,7 @@ line-height: 1.5 !important;
           <button type="button" data-mark-region="hiroshima">広島</button>
           <button type="button" data-mark-region="kumamoto">熊本</button>
         </div>
-        <p class="mark-other-region-notice" id="markOtherRegionNotice" hidden>他支部の情報はURLアーカイブのみ閲覧できます。<br>リンク先を開いて確認できます。</p>
+        <p class="mark-other-region-notice" id="markOtherRegionNotice" hidden>他支部のURLアーカイブは閲覧専用です。<br>AIチャットは自支部の分析情報源を使用します。</p>
         <label class="mark-url-label" for="markViewingUrl">見ているURL</label>
         <input id="markViewingUrl" type="url" maxlength="1000" placeholder="https://" autocomplete="off">
         <textarea id="markViewingMemo" aria-label="メモを残す" maxlength="2500" rows="3" placeholder="メモを残す"></textarea>
@@ -10050,16 +10055,6 @@ function wireActions() {
 
 function showScreen(name, updateHash = true, recordHistory = true) {
   if (!screenNames.has(name)) return;
-  if (name === "representative-dashboard" && !(state.isDeveloper || state.isRepresentative)) {
-    showToast("代表またはデベロッパーだけが開ける画面です");
-    name = "home";
-  }
-
-  if (name === "representative-mission" && !(state.isDeveloper || state.isRepresentative)) {
-    showToast("ミッションシートは代表・デベロッパーのみ閲覧できます");
-    name = "home";
-  }
-
   if (name === "client-line" && !(state.isDeveloper || state.isRepresentative)) {
     showToast("LINE通知の編集は代表・デベロッパーのみ可能です");
     name = "client";
@@ -13091,11 +13086,10 @@ async function loadPortalProfile() {
     state.isRepresentative = Boolean(data.representative);
     state.canEditRoster = Boolean(data.can_edit_roster || state.isDeveloper);
     state.canManageMeetings = Boolean(data.can_manage_meetings);
-    const homeIsManager = state.isRepresentative || state.isDeveloper;
-    document.getElementById("representativeDashboardEntry").hidden = true;
+    document.getElementById("representativeDashboardEntry").hidden = false;
     const homeReviewButton = document.getElementById("homeReviewButton");
-    homeReviewButton.textContent = homeIsManager ? "代表" : "タスク予定確認";
-    homeReviewButton.dataset.route = homeIsManager ? "representative-dashboard" : "schedule-review";
+    homeReviewButton.textContent = "代表";
+    homeReviewButton.dataset.route = "representative-dashboard";
     // 同じログイン中に手動で変えた地域は維持し、新規ログイン時は名簿を優先。
     const email = userIdentity();
     const regionSessionOwnerKey = 'dotjp_region_preference_applied_for';
@@ -13129,10 +13123,10 @@ async function loadPortalProfile() {
     fitCanvas();
     state.canEditRoster = false;
     state.canManageMeetings = false;
-    document.getElementById("representativeDashboardEntry").hidden = true;
+    document.getElementById("representativeDashboardEntry").hidden = false;
     const homeReviewButton = document.getElementById("homeReviewButton");
-    homeReviewButton.textContent = "タスク予定確認";
-    homeReviewButton.dataset.route = "schedule-review";
+    homeReviewButton.textContent = "代表";
+    homeReviewButton.dataset.route = "representative-dashboard";
     document.getElementById("hpEditButton").textContent = "HPへの要望";
     return 'profile_error';
   }
@@ -16227,7 +16221,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 // RP configuration in representative view and date-candidate adjustment in schedule view.
 let rpV48Programs=[], rpV48Roster=[], rpV48Candidates=[], rpV48ConfigEditId=0, rpV48LastRegion='';
-function rpV48Manager(){return Boolean(state.isDeveloper||state.isRepresentative)}
+function rpV48Manager(){return Boolean(state.preferredRegion&&state.region===state.preferredRegion&&!state.supportMode)}
 function rpV48ActiveProgram(){return rpV48Programs.find(p=>String(p.id)===document.getElementById('rpAdjustProgram').value)}
 function rpV48NormalizeTime(value){try{return candidateFormatJst(value)}catch{return String(value||'')}}
 async function rpConfigLoad(){
@@ -16351,7 +16345,7 @@ function clientResultsFmt(n,suffix='件'){
 }
 function clientResultsRate(n,d){return Number.isFinite(n)&&Number.isFinite(d)&&d>0?n/d:null;}
 function clientResultsCalc(data,people,deadline,goal){
-  const a=data.attack,w=data.won,ap=data.deals+w;
+  const a=data.attack,w=data.won,ap=Number.isFinite(Number(data.appointments))?Number(data.appointments):data.deals+w;
   const current=data.weeks.findIndex(x=>x.start===data.current_week),end=data.weeks.findIndex(x=>x.start===deadline);
   const remaining=current>=0&&end>=current?end-current+1:null;
   const rate=clientResultsRate(w,a);
@@ -16424,8 +16418,8 @@ function renderClientBusiness(type){
   const selected=state.clientBusiness[type]||[];
   const search=isWon?document.getElementById('clientWonSearch').value.trim().toLowerCase():'';
   const rows=selected.filter(x=>!search||String(x.name).toLowerCase().includes(search));
-  document.getElementById(isWon?'clientWonRegion':'clientDealsRegion').textContent=clientBusinessRegionLabel();
-  document.getElementById(isWon?'clientWonNote':'clientDealsNote').textContent=`${clientBusinessRegionLabel()}の対象企業：${rows.length}件`+(isWon?' ／ 所属を判定できない企業は閲覧のみ。':'');
+  document.getElementById(isWon?'clientWonRegion':'clientDealsRegion').textContent=isWon?'全支部（B列）':clientBusinessRegionLabel();
+  document.getElementById(isWon?'clientWonNote':'clientDealsNote').textContent=isWon?`B列の企業：${rows.length}件（営業フェーズに関係なく表示。受注済み・自支部担当の企業のみ編集可能）`:`${clientBusinessRegionLabel()}の商談予定企業：${rows.length}件`;
   const body=document.getElementById(isWon?'clientWonBody':'clientDealsBody');
   if(!rows.length){body.innerHTML=`<tr><td colspan="${isWon?7:3}">該当する企業はありません。</td></tr>`;return;}
   if(isWon){
@@ -17633,8 +17627,8 @@ function marketingFigmaApplyAccess(){
   const screen=document.querySelector('.screen-marketing');
   screen.classList.toggle('mark-other-region',foreign);
   markFigEl('markOtherRegionNotice').hidden=!foreign;
-  markFigEl('markChatPrompt').disabled=foreign;
-  markFigEl('markChatSend').disabled=foreign;
+  markFigEl('markChatPrompt').disabled=false;
+  markFigEl('markChatSend').disabled=markFigState.chatBusy;
   markFigEl('markViewingUrl').disabled=foreign;
   markFigEl('markViewingMemo').disabled=foreign;
   markFigEl('markArchiveOpen').title=foreign?'この支部のURLアーカイブを閲覧':'保存したURLのアーカイブを表示';
@@ -17920,7 +17914,7 @@ function marketingFigmaOpenBoard(type){
   marketingFigmaScreen('posts');marketingView('list');void marketingLoad(true);
 }
 async function marketingFigmaChat(e){
-  e.preventDefault();if(marketingFigmaIsForeign()||markFigState.chatBusy)return;
+  e.preventDefault();if(markFigState.chatBusy)return;
   const prompt=markFigEl('markChatPrompt').value.trim();if(!prompt)return;
   markFigState.chatBusy=true;markFigEl('markChatSend').disabled=true;markFigEl('markChatPrompt').value='';
   const list=markFigEl('markChatMessages');markFigEl('markChatEmpty').hidden=true;const entry=document.createElement('div');entry.className='mark-chat-message is-user';entry.textContent=prompt;list.append(entry);list.scrollTop=list.scrollHeight;
@@ -17928,7 +17922,7 @@ async function marketingFigmaChat(e){
   try{
     const result=await portalFetch('/api/marketing/ai',{
       method:'POST',timeoutMs:60000,
-      body:{prompt,region:markFigState.region,url:marketingFigmaValidUrl(markFigEl('markViewingUrl').value)}
+      body:{prompt,region:marketingFigmaOwnRegion(),url:marketingFigmaIsForeign()?'':marketingFigmaValidUrl(markFigEl('markViewingUrl').value)}
     });
     marketingFigmaRenderAiAnswer(reply,result.reply||'回答を取得できませんでした');
     const refs=Array.isArray(result.references)?result.references:[];
@@ -17936,13 +17930,13 @@ async function marketingFigmaChat(e){
       const box=document.createElement('div');box.className='mark-chat-references';
       const header=document.createElement('strong');header.textContent='参照した分析情報源';box.append(header);
       for(const item of refs){
-        const link=marketingFigmaSiteLink(item.url,`[${item.number}] ${item.title}`);if(link)box.append(link);
+        const link=marketingFigmaSiteLink(item.url,`[${item.number}] ${item.title}`,marketingFigmaOwnRegion());if(link)box.append(link);
       }
       list.append(box);
     }
     const count=Number(result.registered_count)||0,unreadable=Array.isArray(result.unreadable)?result.unreadable:[];
-    const note=refs.length?`登録${count}件中、${refs.length}件の本文を参照しました。`:
-      `この地域の登録情報源${count}件から本文を取得できませんでした。回答に登録資料の裏付けはありません。`;
+    const note=refs.length?`自支部の登録${count}件中、${refs.length}件の本文を参照しました。`:
+      `自支部の登録情報源${count}件から本文を取得できませんでした。回答に登録資料の裏付けはありません。`;
     markFigEl('markChatStatus').textContent=note+(unreadable.length?` 読めなかったURL：${unreadable.map(x=>x.title).join('、').slice(0,170)}。`:'');
   }catch(error){reply.textContent='AIを利用できません：'+(error.message||'設定を確認してください');}
   finally{list.scrollTop=list.scrollHeight;markFigState.chatBusy=false;markFigEl('markChatSend').disabled=false;}
