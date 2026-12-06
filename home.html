@@ -9285,12 +9285,13 @@ async function init() {
       showToast(activityOAuthResult === 'connected' ? '行動量メールのGmail連携が完了しました' : 'Gmail連携に失敗しました：' + (detail || '設定を確認してください'));
     }
     const requested = normalizeHash(location.hash);
-    const started = getActiveStartedAt();
+    const hasActiveTask = hasActiveTaskSession();
 
-    if (requested && (requested !== "task-start" || !started)) {
-      showScreen(requested, false);
+    if (!hasActiveTask) {
+      history.replaceState(null, "", `${location.pathname}${location.search}#task-start`);
+      showScreen("task-start", false);
     } else {
-      showScreen(started ? "home" : "task-start", false);
+      showScreen(requested && requested !== "task-start" ? requested : "home", false);
     }
 
     updateRegion();
@@ -10075,8 +10076,22 @@ function wireActions() {
   });
 }
 
+function hasActiveTaskSession() {
+  return Boolean(getActiveTaskId() && getActiveStartedAt());
+}
+
 function showScreen(name, updateHash = true, recordHistory = true) {
   if (!screenNames.has(name)) return;
+
+  // ログイン後は、作業タスクを開始するまで他画面へ進めない。
+  // URLハッシュを直接変更してもタスク選択画面へ戻す。
+  if (state.user?.email && name !== "task-start" && !hasActiveTaskSession()) {
+    name = "task-start";
+    updateHash = false;
+    recordHistory = false;
+    history.replaceState(null, "", `${location.pathname}${location.search}#task-start`);
+  }
+
   if (name === "client-line" && !(state.isDeveloper || state.isRepresentative)) {
     showToast("LINE通知の編集は代表・デベロッパーのみ可能です");
     name = "client";
