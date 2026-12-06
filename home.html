@@ -19883,5 +19883,264 @@ window.addEventListener('DOMContentLoaded',()=>{
  frame.srcdoc=new TextDecoder('utf-8').decode(data);
 });
 </script>
+
+<style>
+.screen-department-materials .department-material-grid .tokyo-persona-entry,
+.screen-client-materials #clientMaterialsCustomGrid .tokyo-persona-entry {
+  width:360px !important;
+  min-height:100px !important;
+  height:100px !important;
+  box-sizing:border-box !important;
+  flex:none !important;
+  border:0 !important;
+  background:transparent !important;
+}
+.screen-department-materials .department-material-grid .tokyo-persona-launch,
+.screen-client-materials #clientMaterialsCustomGrid .tokyo-persona-launch {
+  display:flex !important;
+  width:360px !important;
+  min-width:360px !important;
+  height:100px !important;
+  min-height:100px !important;
+  padding:9px 16px !important;
+  justify-content:center !important;
+  align-items:center !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:#7577ff !important;
+  color:#fff !important;
+  font:500 32px/1.2 Inter,'Noto Sans JP',sans-serif !important;
+  text-align:center !important;
+  cursor:pointer !important;
+}
+.screen-department-materials .tokyo-persona-launch:hover,
+.screen-client-materials .tokyo-persona-launch:hover {
+  background:#6064e1 !important;
+}
+.screen-department-materials .tokyo-persona-launch:focus-visible,
+.screen-client-materials .tokyo-persona-launch:focus-visible {
+  outline:3px solid #2442a8 !important;outline-offset:3px !important;
+}
+#tokyoPersonaDialog {
+  position:fixed !important;
+  top:50% !important;left:50% !important;
+  right:auto !important;bottom:auto !important;
+  transform:translate(-50%,-50%) !important;
+  margin:0 !important;
+  width:min(850px,calc(100vw - 34px)) !important;
+  max-width:calc(100vw - 34px) !important;
+  max-height:min(92vh,930px) !important;
+  max-height:min(92dvh,930px) !important;
+  overflow:auto !important;
+  box-sizing:border-box !important;
+  padding:0 !important;
+  border:1px solid #cfd7ec !important;
+  border-radius:16px !important;
+  background:#fff !important;
+  color:#263252 !important;
+  box-shadow:0 24px 90px #091b4966 !important;
+  font:16px/1.6 Inter,'Noto Sans JP',sans-serif !important;
+  z-index:2147483000 !important;
+}
+#tokyoPersonaDialog::backdrop{background:rgba(12,25,56,.62)}
+#tokyoPersonaDialog *{box-sizing:border-box}
+#tokyoPersonaDialog .tp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;padding:24px 29px 16px}
+#tokyoPersonaDialog .tp-eyebrow{display:inline-block;color:#575fc0;font-size:13px;font-weight:700;letter-spacing:.05em}
+#tokyoPersonaDialog h2{margin:2px 0 3px;font-size:29px;line-height:1.35;font-weight:700;color:#202f59}
+#tokyoPersonaDialog .tp-intro{margin:0;color:#637089;font-size:14px;line-height:1.6}
+#tokyoPersonaDialog .tp-close{flex:none;display:flex;align-items:center;justify-content:center;width:39px;height:39px;border:1px solid #dce1ed;border-radius:50%;background:#fff;color:#47516a;font-size:27px;line-height:1;cursor:pointer}
+#tokyoPersonaDialog .tp-card{padding:21px 26px 19px;margin:0 29px 20px;background:linear-gradient(120deg,#f0f2ff,#f8fbff);border:1px solid #d9def6;border-radius:12px}
+#tokyoPersonaDialog .tp-counter{display:inline-block;margin:0 0 8px;font-size:13px;font-weight:700;color:#555ccc}
+#tokyoPersonaDialog .tp-card h3{font-size:23px;line-height:1.4;margin:0 0 7px;color:#252b62}
+#tokyoPersonaDialog .tp-card p{font-size:15px;line-height:1.75;margin:0;color:#42516f}
+#tokyoPersonaDialog .tp-form{padding:0 29px}
+#tokyoPersonaDialog .tp-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px 19px}
+#tokyoPersonaDialog .tp-field{display:flex;flex-direction:column;gap:7px;font-size:15px;font-weight:700;color:#334467;min-width:0}
+#tokyoPersonaDialog .tp-field select,
+#tokyoPersonaDialog .tp-field input[type=number],
+#tokyoPersonaDialog .tp-field input[type=text]{width:100%;height:46px;padding:8px 12px;border:1px solid #bcc7df;border-radius:7px;background:white;color:#27334f;font:500 16px/1.3 Inter,'Noto Sans JP',sans-serif;min-width:0}
+#tokyoPersonaDialog .tp-field select:focus-visible,
+#tokyoPersonaDialog .tp-field input:focus-visible {outline:3px solid #7596fc;outline-offset:1px}
+#tokyoPersonaDialog .tp-hours{display:flex;align-items:center;gap:11px;min-height:46px}
+#tokyoPersonaDialog .tp-hours input[type=range]{flex:1;min-width:0;accent-color:#686cf0;cursor:pointer}
+#tokyoPersonaDialog .tp-hours input[type=number]{width:78px;flex:none;text-align:right}
+#tokyoPersonaDialog .tp-unit{font-size:15px;font-weight:500;white-space:nowrap}
+#tokyoPersonaDialog .tp-other{margin-top:10px}
+#tokyoPersonaDialog .tp-other[hidden]{display:none !important}
+#tokyoPersonaDialog .tp-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 29px 24px}
+#tokyoPersonaDialog .tp-hint{font-size:13px;line-height:1.5;color:#6f7891;max-width:390px}
+#tokyoPersonaDialog .tp-next{flex:none;min-width:175px;min-height:49px;padding:10px 20px;background:#686bee;border:0;border-radius:8px;color:#fff;font:700 17px/1.25 Inter,'Noto Sans JP',sans-serif;cursor:pointer}
+#tokyoPersonaDialog .tp-next:hover{background:#555ad7}
+#tokyoPersonaDialog .tp-next:focus-visible,#tokyoPersonaDialog .tp-close:focus-visible{outline:3px solid #4e5ef2;outline-offset:2px}
+@media (max-width:650px){
+  #tokyoPersonaDialog .tp-head{padding:18px 18px 14px}
+  #tokyoPersonaDialog h2{font-size:24px}
+  #tokyoPersonaDialog .tp-card{margin:0 18px 17px;padding:16px}
+  #tokyoPersonaDialog .tp-card h3{font-size:19px}
+  #tokyoPersonaDialog .tp-form{padding:0 18px}
+  #tokyoPersonaDialog .tp-grid{grid-template-columns:1fr;gap:13px}
+  #tokyoPersonaDialog .tp-footer{margin:18px;flex-wrap:wrap}
+  #tokyoPersonaDialog .tp-next{width:100%}
+}
+</style>
+<dialog id="tokyoPersonaDialog" aria-labelledby="tokyoPersonaTitle" aria-describedby="tokyoPersonaDescription">
+  <header class="tp-head">
+    <div><span class="tp-eyebrow">東京支部 ｜ 架空の学生ペルソナ</span><h2 id="tokyoPersonaTitle">学生ペルソナ生成</h2><p class="tp-intro" id="tokyoPersonaDescription">条件を変更して学生像を考えられます。「次へ」で新しい組み合わせを生成します。</p></div>
+    <button type="button" class="tp-close" id="tokyoPersonaClose" aria-label="閉じる">×</button>
+  </header>
+  <section class="tp-card" aria-live="polite" aria-atomic="true">
+    <span class="tp-counter" id="tokyoPersonaCounter">ペルソナ 1</span>
+    <h3 id="tokyoPersonaHeadline">学生ペルソナ</h3>
+    <p id="tokyoPersonaNarrative"></p>
+  </section>
+  <div class="tp-form">
+    <div class="tp-grid">
+      <label class="tp-field" for="tokyoPersonaMajor">文理
+        <select id="tokyoPersonaMajor"><option value="humanities">文系</option><option value="science">理系</option></select>
+      </label>
+      <label class="tp-field" for="tokyoPersonaAvailability">時間に余裕があるか
+        <select id="tokyoPersonaAvailability"><option value="yes">余裕がある</option><option value="no">余裕がない</option></select>
+      </label>
+      <label class="tp-field" for="tokyoPersonaInterest">興味がある分野
+        <select id="tokyoPersonaInterest"></select>
+      </label>
+      <label class="tp-field" for="tokyoPersonaHours">月に出社できる時間（40〜80時間）
+        <span class="tp-hours"><input id="tokyoPersonaHoursSlider" type="range" min="40" max="80" step="1" value="60" aria-label="月の出社時間スライダー"><input id="tokyoPersonaHours" type="number" min="40" max="80" step="1" value="60" inputmode="numeric" aria-label="月の出社可能時間"><span class="tp-unit">時間</span></span>
+      </label>
+    </div>
+    <label class="tp-field tp-other" id="tokyoPersonaCustomWrap" for="tokyoPersonaCustom" hidden>その他の興味分野
+      <input id="tokyoPersonaCustom" type="text" maxlength="80" placeholder="興味のある分野を入力">
+    </label>
+  </div>
+  <div class="tp-footer"><span class="tp-hint">※ 実在の学生の情報ではありません。組み合わせを重複させずに次のペルソナを生成します。</span><button type="button" id="tokyoPersonaNext" class="tp-next">次へ →</button></div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const interests = [
+    '営業・販売','マーケティング・広告','広報・PR','企画・商品開発','経営・事業開発','コンサルティング',
+    'IT・ソフトウェア','AI・データ分析','Web・アプリ開発','デザイン・クリエイティブ','教育・人材',
+    '金融・保険','不動産・建築','製造・ものづくり','医療・ヘルスケア','福祉・介護',
+    '環境・エネルギー','農業・食品','美容・ファッション','旅行・観光','メディア・出版',
+    'エンタメ・スポーツ','法律・公共政策','国際・貿易','研究・開発','物流・交通',
+    '特に決まっていない'
+  ];
+  const pick=id=>document.getElementById(id);
+  const dialog=pick('tokyoPersonaDialog');
+  const major=pick('tokyoPersonaMajor');
+  const availability=pick('tokyoPersonaAvailability');
+  const interest=pick('tokyoPersonaInterest');
+  const custom=pick('tokyoPersonaCustom');
+  const customWrap=pick('tokyoPersonaCustomWrap');
+  const hours=pick('tokyoPersonaHours');
+  const slider=pick('tokyoPersonaHoursSlider');
+  const count=pick('tokyoPersonaCounter');
+  const headline=pick('tokyoPersonaHeadline');
+  const narrative=pick('tokyoPersonaNarrative');
+  const total=2*2*interests.length*41;
+  let bag=[];
+  let generated=0;
+  const options=interests.concat(['その他（自由入力）']);
+  options.forEach((value,index)=>interest.add(new Option(value,String(index))));
+  function refill(){
+    bag=Array.from({length:total},(_,index)=>index);
+    for(let i=bag.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [bag[i],bag[j]]=[bag[j],bag[i]];
+    }
+  }
+  function clampHours(value){
+    const number=Number(value);
+    return Number.isFinite(number)?Math.max(40,Math.min(80,Math.round(number))):60;
+  }
+  function selectedInterest(){
+    if(interest.value===String(interests.length))return custom.value.trim()||'その他の分野';
+    return interests[Number(interest.value)]||'特に決まっていない';
+  }
+  function signature(){
+    const selected=Number(interest.value);
+    if(!Number.isInteger(selected)||selected<0||selected>=interests.length)return -1;
+    const m=major.value==='science'?1:0;
+    const a=availability.value==='no'?1:0;
+    return (((m*2+a)*interests.length+selected)*41)+(clampHours(hours.value)-40);
+  }
+  function describe(){
+    const m=major.value==='science'?'理系':'文系';
+    const a=availability.value==='no'?'時間に余裕がない':'時間に余裕がある';
+    const field=selectedInterest();
+    const h=clampHours(hours.value);
+    customWrap.hidden=interest.value!==String(interests.length);
+    headline.textContent=`${m}・${a}学生`;
+    narrative.textContent=`${m}で、${a}学生を想定。${field==='特に決まっていない'?'現時点で関心分野を絞り込んでおらず、幅広く仕事を知りたいと考えている':field+'の分野に興味がある'}。月${h}時間の出社が可能で、${availability.value==='yes'?'学業との両立を保ちながら新しい経験にも挑戦できる':'限られた時間で学業や私生活との両立を重視している'}。`;
+    count.textContent=`ペルソナ ${generated||1}`;
+  }
+  function nextPersona(){
+    const previous=signature();
+    if(!bag.length)refill();
+    if(bag[bag.length-1]===previous){
+      if(bag.length>1){const last=bag.length-1;[bag[0],bag[last]]=[bag[last],bag[0]];}
+      else refill();
+    }
+    const key=bag.pop();
+    let n=key;
+    const h=40+n%41;n=Math.floor(n/41);
+    const i=n%interests.length;n=Math.floor(n/interests.length);
+    const a=n%2;n=Math.floor(n/2);
+    major.value=n===1?'science':'humanities';
+    availability.value=a===1?'no':'yes';
+    interest.value=String(i);
+    hours.value=String(h);
+    slider.value=String(h);
+    custom.value='';
+    generated++;
+    describe();
+  }
+  function updateHours(value){
+    if(value==='')return;
+    const h=clampHours(value);
+    hours.value=String(h);slider.value=String(h);
+    describe();
+  }
+  [major,availability,interest].forEach(field=>field.addEventListener('change',describe));
+  custom.addEventListener('input',describe);
+  slider.addEventListener('input',()=>updateHours(slider.value));
+  hours.addEventListener('change',()=>updateHours(hours.value));
+  hours.addEventListener('input',()=>{if(hours.value!==''&&Number(hours.value)>=40&&Number(hours.value)<=80)updateHours(hours.value);});
+  pick('tokyoPersonaNext').addEventListener('click',nextPersona);
+  pick('tokyoPersonaClose').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{
+    if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}
+  });
+  function openPersona(){
+    if(state.region!=='kanto')return;
+    if(!generated)nextPersona();else describe();
+    if(!dialog.open)dialog.showModal();
+  }
+  function addButton(grid){
+    if(!grid)return;
+    const old=grid.querySelector('.tokyo-persona-entry');
+    if(state.region!=='kanto'){old?.remove();return;}
+    if(old)return;
+    const entry=document.createElement('div');entry.className='department-material-entry tokyo-persona-entry';
+    const button=document.createElement('button');button.type='button';button.className='department-material-link tokyo-persona-launch';
+    button.textContent='学生ペルソナ生成';button.setAttribute('aria-haspopup','dialog');
+    button.addEventListener('click',openPersona);
+    entry.append(button);grid.append(entry);
+    grid.querySelector('.department-material-empty')?.remove();
+  }
+  function syncButtons(){
+    addButton(pick('departmentMaterialsGrid'));
+    addButton(pick('clientMaterialsCustomGrid'));
+    if(state.region!=='kanto'&&dialog.open)dialog.close();
+  }
+  const priorRender=deptMaterialRender;
+  deptMaterialRender=function(...args){
+    const result=priorRender(...args);
+    syncButtons();
+    return result;
+  };
+  syncButtons();
+})();
+</script>
 </body>
 </html>
