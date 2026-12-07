@@ -7396,6 +7396,7 @@ line-height: 1.5 !important;
                   <div class="hr-boat-admin-grid">
                     <form id="hrBoatAddForm"><label>新規チーム名 <input id="hrBoatName" maxlength="28" placeholder="例：青チーム" required></label><button type="submit">チームを追加</button></form>
                     <form id="hrBoatAssignForm"><label>対象チーム <select id="hrBoatTeamSelect" required></select></label><label>メンバー <select id="hrBoatMemberSelect" required></select></label><p id="hrBoatMembershipState" class="hr-boat-membership-state" aria-live="polite">チームとメンバーを選択してください。</p><button type="submit">チームに追加</button><button type="button" id="hrBoatRemoveMember">このチームから解除</button></form>
+                    <form id="hrBoatSinkReduceForm"><label>沈没カウントを減らすチーム <select id="hrBoatSinkTeamSelect" required></select></label><p id="hrBoatSinkReduceStatus" class="hr-boat-membership-state" aria-live="polite">チームを選択してください。</p><button type="submit" id="hrBoatSinkReduceButton" disabled>沈没カウントを1件減らす</button><small>誤判定の補正用です。加算操作はありません。減らした件数は自動更新後も維持されます。</small></form>
                   </div>
                 </section>
               </aside>
@@ -18274,6 +18275,16 @@ function hrBoatSelect(id,items,valueOf,labelOf,placeholder){
  for(const item of items){const o=document.createElement('option');o.value=String(valueOf(item));o.textContent=labelOf(item);el.appendChild(o);}
  if([...el.options].some(o=>o.value===old))el.value=old;
 }
+function hrBoatUpdateSinkReductionState(){
+ const selected=Number(document.getElementById('hrBoatSinkTeamSelect')?.value||0);
+ const team=(hrBoatData.result?.teams||[]).find(row=>Number(row.id)===selected);
+ const info=document.getElementById('hrBoatSinkReduceStatus');
+ const button=document.getElementById('hrBoatSinkReduceButton');
+ if(info)info.textContent=team
+   ? `${team.name}：沈没カウント ${Number(team.sink_count||0)}/10件｜累計沈没 ${Number(team.sink_cycles||0)}回｜手動減算済み ${Number(team.missed_reduced||0)}件`
+   : 'チームを選択してください。';
+ if(button)button.disabled=!hrBoatData.result?.can_manage||!team||Number(team.missed_total||0)<1||hrBoatData.pending;
+}
 function hrBoatUpdateMembershipState(){
  const current=hrBoatData.result;
  const message=document.getElementById('hrBoatMembershipState');if(!message||!current)return;
@@ -18416,6 +18427,8 @@ function hrBoatRender(){
    return `${m.name}（${m.role||'所属未設定'}）${names.length?' / '+names.join('・'):' / 未所属'}`;
  },'メンバーを選択');
  hrBoatUpdateMembershipState();
+ hrBoatSelect('hrBoatSinkTeamSelect',teams,t=>t.id,t=>t.name,'チームを選択');
+ hrBoatUpdateSinkReductionState();
 }
 async function hrBoatLoad(force=false){
  const status=document.getElementById('hrBoatStatus');if(!status||hrBoatData.pending)return;
@@ -18430,7 +18443,7 @@ async function hrBoatLoad(force=false){
    }
    status.textContent=hrBoatData.result.stale?(hrBoatData.result.background_refreshing?'前回保存した集計結果を表示中（新しい集計はバックグラウンドで更新しています）':'前回保存した集計結果を表示中です。更新ボタンから再取得できます。'):'累計ポイント・船の位置を更新しました。';
  }catch(e){status.textContent=(hrBoatData.result?'前回の情報を表示中｜':'船レースを取得できません：')+(e.message||e);}
- finally{hrBoatData.pending=false;}
+ finally{hrBoatData.pending=false;hrBoatUpdateSinkReductionState();}
 }
 async function hrBoatWrite(body){
  if(hrBoatData.pending)return;
@@ -18440,7 +18453,7 @@ async function hrBoatWrite(body){
    await portalFetch('/api/hr/boat-race',{method:'POST',body});
    hrBoatData.pending=false;
    await hrBoatLoad();
- }catch(error){status.textContent='保存できません：'+(error.message||error);hrBoatData.pending=false;}
+ }catch(error){status.textContent='保存できません：'+(error.message||error);hrBoatData.pending=false;hrBoatUpdateSinkReductionState();}
 }
 document.addEventListener('DOMContentLoaded',()=>{
  document.getElementById('hrBoatRefresh')?.addEventListener('click',()=>void hrBoatLoad(true));
@@ -18469,6 +18482,16 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.getElementById('hrBoatAssignForm')?.addEventListener('submit',e=>{
    e.preventDefault();const team_id=Number(document.getElementById('hrBoatTeamSelect').value),email=document.getElementById('hrBoatMemberSelect').value;
    if(team_id&&email)void hrBoatWrite({action:'assign',team_id,email});
+ });
+ document.getElementById('hrBoatSinkTeamSelect')?.addEventListener('change',hrBoatUpdateSinkReductionState);
+ document.getElementById('hrBoatSinkReduceForm')?.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(hrBoatData.pending)return;
+   const teamId=Number(document.getElementById('hrBoatSinkTeamSelect')?.value||0);
+   const team=(hrBoatData.result?.teams||[]).find(row=>Number(row.id)===teamId);
+   if(!hrBoatData.result?.can_manage||!team||Number(team.missed_total||0)<1)return;
+   if(confirm(`「${team.name}」の沈没カウントを1件減らしますか？\nこの減算は自動集計後も残ります。`))
+     void hrBoatWrite({action:'reduce-sink',team_id:teamId});
  });
  document.getElementById('hrBoatTeamSelect')?.addEventListener('change',hrBoatUpdateMembershipState);
  document.getElementById('hrBoatMemberSelect')?.addEventListener('change',hrBoatUpdateMembershipState);
@@ -18916,6 +18939,10 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-hr-boats .hr-boat-score-day-title{font-size:17px;margin:7px 0}
 .screen-hr-boats .hr-boat-score-day{margin:3px 0;padding:5px 8px;background:#f2f7fd;border-radius:5px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .screen-hr-boats .hr-boat-score-hint{font-size:13px;color:#526b85;line-height:1.5;margin:0;flex:none}
+.screen-hr-boats .hr-boat-admin{overflow-y:auto !important;overscroll-behavior:contain}
+.screen-hr-boats #hrBoatSinkReduceForm button{background:#245eb2;color:#fff;border:0}
+.screen-hr-boats #hrBoatSinkReduceForm button:disabled{background:#c8d2e2;color:#546783;cursor:not-allowed}
+.screen-hr-boats #hrBoatSinkReduceForm small{font-size:12px;line-height:1.45;color:#586d88}
 </style>
 <dialog id="v146TextMaterialDialog" style="width:min(640px,calc(100vw - 32px));max-height:80vh;overflow:auto;padding:26px 30px;border:1px solid #b9bfe5;border-radius:14px;background:white;box-shadow:0 18px 70px #0004;color:#202555"><h2 style="font-size:24px;line-height:1.3;margin:0 0 18px">資料</h2><div id="v155MaterialViewLinks" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:13px"></div><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:43vh;overflow:auto;font:17px/1.6 'Noto Sans JP',sans-serif;background:#f8f8ff;border:1px solid #e4e6f7;padding:14px;border-radius:7px"></pre><button id="v146TextMaterialClose" type="button" style="padding:10px 25px;background:#3080ff;color:white;border:0;border-radius:6px;cursor:pointer;font-size:16px">閉じる</button></dialog>
 
