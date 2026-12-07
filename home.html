@@ -18266,7 +18266,7 @@ showScreen=function(name,...args){
 };
 
 const hrBoatData={pending:false,result:null};
-const hrBoatSvg="<svg viewBox=\"0 0 158 112\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\">\n<defs>\n<linearGradient id=\"hrWood\" x1=\"0\" y1=\"0\" x2=\"0.2\" y2=\"1\"><stop offset=\"0\" stop-color=\"#bf8550\"/><stop offset=\".34\" stop-color=\"#82502e\"/><stop offset=\".72\" stop-color=\"#40241c\"/><stop offset=\"1\" stop-color=\"#201b20\"/></linearGradient>\n<linearGradient id=\"hrDeck\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#d8a66a\"/><stop offset=\"1\" stop-color=\"#785037\"/></linearGradient>\n<linearGradient id=\"hrCanvas\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\".25\"><stop stop-color=\"#fffced\"/><stop offset=\".55\" stop-color=\"#e5d7b6\"/><stop offset=\".86\" stop-color=\"#c3ae8f\"/><stop offset=\"1\" stop-color=\"#fcf4df\"/></linearGradient>\n<linearGradient id=\"hrCanvasShade\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\".5\"><stop stop-color=\"#e5d5b2\"/><stop offset=\".42\" stop-color=\"#fff9e9\"/><stop offset=\"1\" stop-color=\"#ad9675\"/></linearGradient>\n<linearGradient id=\"hrSeaFoam\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#ffffff\" stop-opacity=\".87\"/><stop offset=\"1\" stop-color=\"#c0f4ff\" stop-opacity=\"0\"/></linearGradient>\n</defs>\n<ellipse cx=\"82\" cy=\"99\" rx=\"54\" ry=\"7\" fill=\"#0a3450\" opacity=\".22\"/>\n<path d=\"M11 91 Q26 86 41 92 T72 91 T101 92 T142 92\" fill=\"none\" stroke=\"url(#hrSeaFoam)\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n<path d=\"M21 97 Q40 92 53 96 M102 98 Q120 93 146 99\" fill=\"none\" stroke=\"#e4fcff\" stroke-opacity=\".8\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n<!-- curved bow, stern and layered timber hull -->\n<path d=\"M20 71 Q29 73 42 71 L122 69 L151 63 Q143 82 126 91 Q91 101 45 94 Q27 89 20 71Z\" fill=\"url(#hrWood)\" stroke=\"#29242b\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/>\n<path d=\"M28 73 Q79 79 144 68\" stroke=\"#dfb478\" stroke-width=\"3\" fill=\"none\" opacity=\".95\"/>\n<path d=\"M30 79 Q87 86 137 75\" stroke=\"#251e1c\" stroke-width=\"1.5\" fill=\"none\" opacity=\".5\"/>\n<path d=\"M35 85 Q90 92 131 82\" stroke=\"#e3aa64\" stroke-width=\"1.2\" fill=\"none\" opacity=\".55\"/>\n<path d=\"M43 93 Q92 98 125 88\" stroke=\"#1d1518\" stroke-width=\"1.3\" fill=\"none\"/>\n<!-- continuous deck line, rails, portholes and stern gallery -->\n<path d=\"M22 69 Q80 64 124 65 L146 59 L148 66 Q92 73 24 74Z\" fill=\"url(#hrDeck)\" stroke=\"#4a3024\" stroke-width=\"1.8\"/>\n<path d=\"M31 63 L31 71 M49 63 L49 71 M68 61 L68 70 M86 61 L86 69 M104 61 L104 68 M121 61 L121 66\" stroke=\"#463127\" stroke-width=\"2\"/>\n<path d=\"M23 64 Q82 60 127 60 L145 54\" stroke=\"#2d292b\" stroke-width=\"2.5\" fill=\"none\"/>\n<path d=\"M139 59 L151 49\" stroke=\"#5f4633\" stroke-width=\"2.7\"/>\n<path d=\"M142 65 L150 66\" stroke=\"#f7cf8c\" stroke-width=\"1.5\"/>\n<circle cx=\"51\" cy=\"83\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<circle cx=\"74\" cy=\"86\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<circle cx=\"97\" cy=\"86\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<!-- mast and yardarms -->\n<path d=\"M60 13 L60 67 M102 9 L102 66\" stroke=\"#4a2e24\" stroke-width=\"3.6\" stroke-linecap=\"round\"/>\n<path d=\"M57 29 L86 30 M100 23 L129 24\" stroke=\"#62432b\" stroke-width=\"2.2\"/>\n<!-- billowing stitched sails -->\n<path d=\"M58 15 Q35 29 30 60 Q44 56 59 61 Z\" fill=\"url(#hrCanvasShade)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M63 17 Q84 28 88 59 Q73 57 63 61Z\" fill=\"url(#hrCanvas)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M100 12 Q79 28 78 57 Q91 53 101 58Z\" fill=\"url(#hrCanvasShade)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M105 12 Q127 25 130 55 Q119 52 105 58Z\" fill=\"url(#hrCanvas)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M48 26 Q45 39 40 54 M72 28 Q78 40 81 55 M89 26 Q85 38 84 50 M113 25 Q119 38 124 49\" fill=\"none\" stroke=\"#ab987e\" stroke-opacity=\".75\" stroke-width=\".9\" stroke-dasharray=\"2.2 2.5\"/>\n<!-- taut rigging -->\n<path d=\"M60 13L22 69 M60 13L96 68 M102 9L67 67 M102 9L145 59 M60 13L99 9 M105 15L142 58\" fill=\"none\" stroke=\"#574d44\" stroke-opacity=\".9\" stroke-width=\".9\"/>\n<!-- distinguishing flag and golden trim -->\n<path d=\"M103 9L103 0\" stroke=\"#3d312c\" stroke-width=\"1.8\"/>\n<path d=\"M104 1 Q117 -1 130 5 L105 8Z\" fill=\"var(--boat-accent,#4168a5)\" stroke=\"#fbdd99\" stroke-width=\"1\"/>\n<path d=\"M23 73 Q84 78 144 67\" fill=\"none\" stroke=\"var(--boat-accent,#4168a5)\" stroke-width=\"2.2\" opacity=\".9\"/>\n</svg>";
+const hrBoatSvg="<svg viewBox=\"0 0 158 112\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\">\n<defs>\n<linearGradient id=\"hrWood\" x1=\"0\" y1=\"0\" x2=\"0.2\" y2=\"1\"><stop offset=\"0\" stop-color=\"#bf8550\"/><stop offset=\".34\" stop-color=\"#82502e\"/><stop offset=\".72\" stop-color=\"#40241c\"/><stop offset=\"1\" stop-color=\"#201b20\"/></linearGradient>\n<linearGradient id=\"hrDeck\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#d8a66a\"/><stop offset=\"1\" stop-color=\"#785037\"/></linearGradient>\n<linearGradient id=\"hrCanvas\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\".25\"><stop stop-color=\"#fffced\"/><stop offset=\".55\" stop-color=\"#e5d7b6\"/><stop offset=\".86\" stop-color=\"#c3ae8f\"/><stop offset=\"1\" stop-color=\"#fcf4df\"/></linearGradient>\n<linearGradient id=\"hrCanvasShade\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\".5\"><stop stop-color=\"#e5d5b2\"/><stop offset=\".42\" stop-color=\"#fff9e9\"/><stop offset=\"1\" stop-color=\"#ad9675\"/></linearGradient>\n<linearGradient id=\"hrSeaFoam\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#ffffff\" stop-opacity=\".87\"/><stop offset=\"1\" stop-color=\"#c0f4ff\" stop-opacity=\"0\"/></linearGradient>\n</defs>\n<!-- curved bow, stern and layered timber hull -->\n<path d=\"M20 71 Q29 73 42 71 L122 69 L151 63 Q143 82 126 91 Q91 101 45 94 Q27 89 20 71Z\" fill=\"url(#hrWood)\" stroke=\"#29242b\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/>\n<path d=\"M28 73 Q79 79 144 68\" stroke=\"#dfb478\" stroke-width=\"3\" fill=\"none\" opacity=\".95\"/>\n<path d=\"M30 79 Q87 86 137 75\" stroke=\"#251e1c\" stroke-width=\"1.5\" fill=\"none\" opacity=\".5\"/>\n<path d=\"M35 85 Q90 92 131 82\" stroke=\"#e3aa64\" stroke-width=\"1.2\" fill=\"none\" opacity=\".55\"/>\n<path d=\"M43 93 Q92 98 125 88\" stroke=\"#1d1518\" stroke-width=\"1.3\" fill=\"none\"/>\n<!-- continuous deck line, rails, portholes and stern gallery -->\n<path d=\"M22 69 Q80 64 124 65 L146 59 L148 66 Q92 73 24 74Z\" fill=\"url(#hrDeck)\" stroke=\"#4a3024\" stroke-width=\"1.8\"/>\n<path d=\"M31 63 L31 71 M49 63 L49 71 M68 61 L68 70 M86 61 L86 69 M104 61 L104 68 M121 61 L121 66\" stroke=\"#463127\" stroke-width=\"2\"/>\n<path d=\"M23 64 Q82 60 127 60 L145 54\" stroke=\"#2d292b\" stroke-width=\"2.5\" fill=\"none\"/>\n<path d=\"M139 59 L151 49\" stroke=\"#5f4633\" stroke-width=\"2.7\"/>\n<path d=\"M142 65 L150 66\" stroke=\"#f7cf8c\" stroke-width=\"1.5\"/>\n<circle cx=\"51\" cy=\"83\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<circle cx=\"74\" cy=\"86\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<circle cx=\"97\" cy=\"86\" r=\"3\" fill=\"#0e344a\" stroke=\"#e5bd72\" stroke-width=\"1.5\"/>\n<!-- mast and yardarms -->\n<path d=\"M60 13 L60 67 M102 9 L102 66\" stroke=\"#4a2e24\" stroke-width=\"3.6\" stroke-linecap=\"round\"/>\n<path d=\"M57 29 L86 30 M100 23 L129 24\" stroke=\"#62432b\" stroke-width=\"2.2\"/>\n<!-- billowing stitched sails -->\n<path d=\"M58 15 Q35 29 30 60 Q44 56 59 61 Z\" fill=\"url(#hrCanvasShade)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M63 17 Q84 28 88 59 Q73 57 63 61Z\" fill=\"url(#hrCanvas)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M100 12 Q79 28 78 57 Q91 53 101 58Z\" fill=\"url(#hrCanvasShade)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M105 12 Q127 25 130 55 Q119 52 105 58Z\" fill=\"url(#hrCanvas)\" stroke=\"#755e4b\" stroke-width=\"1.6\"/>\n<path d=\"M48 26 Q45 39 40 54 M72 28 Q78 40 81 55 M89 26 Q85 38 84 50 M113 25 Q119 38 124 49\" fill=\"none\" stroke=\"#ab987e\" stroke-opacity=\".75\" stroke-width=\".9\" stroke-dasharray=\"2.2 2.5\"/>\n<!-- taut rigging -->\n<path d=\"M60 13L22 69 M60 13L96 68 M102 9L67 67 M102 9L145 59 M60 13L99 9 M105 15L142 58\" fill=\"none\" stroke=\"#574d44\" stroke-opacity=\".9\" stroke-width=\".9\"/>\n<!-- distinguishing flag and golden trim -->\n<path d=\"M103 9L103 0\" stroke=\"#3d312c\" stroke-width=\"1.8\"/>\n<path d=\"M104 1 Q117 -1 130 5 L105 8Z\" fill=\"var(--boat-accent,#4168a5)\" stroke=\"#fbdd99\" stroke-width=\"1\"/>\n<path d=\"M23 73 Q84 78 144 67\" fill=\"none\" stroke=\"var(--boat-accent,#4168a5)\" stroke-width=\"2.2\" opacity=\".9\"/>\n</svg>";
 function hrBoatNode(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=String(text);return el;}
 function hrBoatSelect(id,items,valueOf,labelOf,placeholder){
  const el=document.getElementById(id);if(!el)return;
@@ -18587,32 +18587,36 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-hr-boats .hr-boat-lane::before{left:128px !important}
 .screen-hr-boats .hr-boat-vessel{
   top:0 !important;left:calc(128px + var(--boat-progress) * (100% - 258px) / 100) !important;
-  min-width:115px !important;width:115px !important;height:85px !important;display:block !important;position:absolute !important;overflow:visible !important;
+  min-width:115px !important;width:115px !important;height:100% !important;display:block !important;position:absolute !important;overflow:hidden !important;
+  transform:none !important;transform-origin:center !important;opacity:1 !important;
+  filter:none !important;transition:left .7s ease !important;isolation:isolate;
+}
+.screen-hr-boats .hr-boat-vessel svg{
+  position:absolute !important;top:calc(50% - 40px) !important;left:2px !important;
+  display:block !important;width:110px !important;height:80px !important;
+  overflow:visible !important;z-index:2 !important;animation:none !important;
   transform:translateY(var(--boat-dive,0px)) rotate(var(--boat-tilt,0deg)) !important;
-  transform-origin:24% 78% !important;opacity:var(--boat-opacity,1) !important;
-  filter:none !important;transition:left .7s ease,transform .85s ease-in-out,opacity .85s ease-in-out !important;
+  transform-origin:52% 69% !important;opacity:var(--boat-opacity,1) !important;
+  transition:transform .85s ease-in-out,opacity .55s ease-in-out !important;
 }
-.screen-hr-boats .hr-boat-vessel svg{width:115px !important;height:84px !important;overflow:visible !important}
 .screen-hr-boats .hr-boat-vessel::before{
-  content:'' !important;position:absolute !important;left:10px !important;right:2px !important;bottom:18px !important;height:10px !important;
-  background:radial-gradient(ellipse at 20% 45%,rgba(255,255,255,.45),rgba(255,255,255,0) 62%),linear-gradient(90deg,rgba(236,251,255,.18),rgba(255,255,255,.52),rgba(226,248,255,.14)) !important;
-  border-radius:50% !important;filter:blur(.2px) !important;opacity:.88 !important;z-index:2 !important;pointer-events:none !important;
-  transform:translateY(0) rotate(calc(var(--boat-tilt,0deg) * .18)) !important;
+  content:'' !important;position:absolute !important;left:11px !important;bottom:8px !important;
+  width:94px !important;height:10px !important;z-index:1 !important;
+  background:radial-gradient(ellipse,rgba(234,252,255,.62) 0%,rgba(229,250,255,.25) 48%,transparent 75%) !important;
+  border-radius:50% !important;opacity:var(--boat-wake-opacity,.8) !important;
+  transform:none !important;filter:none !important;pointer-events:none !important;
 }
-.screen-hr-boats .hr-boat-vessel::after{
-  content:'' !important;position:absolute !important;left:-8px !important;right:-10px !important;bottom:0 !important;height:31px !important;
-  background:radial-gradient(ellipse at 16% 2px,rgba(255,255,255,.65) 0 10px,rgba(255,255,255,0) 11px),radial-gradient(ellipse at 41% 4px,rgba(255,255,255,.42) 0 12px,rgba(255,255,255,0) 13px),radial-gradient(ellipse at 69% 5px,rgba(255,255,255,.35) 0 13px,rgba(255,255,255,0) 14px),linear-gradient(180deg,rgba(199,244,255,.88) 0%,rgba(80,179,212,.92) 27%,rgba(36,129,172,.96) 67%,rgba(21,92,135,.98) 100%) !important;
-  border-radius:52% 48% 58% 42% / 28% 28% 72% 72% !important;box-shadow:0 -1px 0 rgba(255,255,255,.55) inset,0 -7px 12px rgba(170,234,255,.18) inset !important;
-  z-index:3 !important;pointer-events:none !important;
-  transform:translateY(calc(3px + (var(--boat-dive,0px) * .18))) rotate(calc(var(--boat-tilt,0deg) * .08)) !important;
-}
-.screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset{transition:none !important}
-@media (prefers-reduced-motion:reduce){.screen-hr-boats .hr-boat-vessel{transition:none !important}}
+.screen-hr-boats .hr-boat-vessel::after{content:none !important;display:none !important}
+.screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset svg{transition:none !important}
+@media (prefers-reduced-motion:reduce){.screen-hr-boats .hr-boat-vessel svg{transition:none !important}}
 .screen-hr-boats .hr-boat-sunk{display:none !important}
-.screen-hr-boats .hr-boat-name{top:10px !important;left:8px !important;max-width:125px !important;font-size:15px !important}
+.screen-hr-boats .hr-boat-name{top:10px !important;left:8px !important;max-width:168px !important;font-size:16px !important}
 .screen-hr-boats .hr-boat-sink-counter{
-  position:absolute;right:14px;bottom:6px;font-size:13px;font-weight:800;
-  color:#164c72;background:#ffffffe0;border-radius:6px;padding:4px 8px;white-space:nowrap;
+  position:absolute !important;right:auto !important;left:9px !important;bottom:8px !important;
+  width:168px !important;max-width:168px !important;box-sizing:border-box !important;
+  color:#164c72 !important;background:rgba(255,255,255,.92) !important;border-radius:6px !important;
+  padding:4px 7px !important;font-size:13px !important;font-weight:800 !important;
+  text-align:left !important;white-space:normal !important;line-height:1.3 !important;
 }
 .screen-hr-boats .hr-boat-side{
   display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
@@ -18634,9 +18638,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   padding:10px 16px !important;border-radius:0 !important;
 }
 .screen-hr-boats .hr-boat-standings[hidden]{display:none !important}
-.screen-hr-boats #hrBoatRanking{display:flex !important;flex-direction:column !important;height:100% !important;overflow:hidden !important}
-.screen-hr-boats .hr-boat-rank{padding:5px 1px !important;font-size:16px !important;flex:1 1 0 !important;min-height:0 !important}
-.screen-hr-boats .hr-boat-rank small{font-size:12px !important}
+.screen-hr-boats #hrBoatRanking{display:flex !important;flex-direction:column !important;height:100% !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-width:thin}
+.screen-hr-boats .hr-boat-rank{padding:9px 2px !important;font-size:17px !important;flex:0 0 auto !important;min-height:78px !important;align-content:center !important}
+.screen-hr-boats .hr-boat-rank small{font-size:14px !important}
 .screen-hr-boats .hr-boat-admin{
   flex:1 1 auto;min-height:0 !important;margin:0 !important;padding:10px 12px 12px !important;
   border:0 !important;overflow:hidden !important;background:transparent;
@@ -18677,7 +18681,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-hr-boats .hr-boat-rank small{grid-column:2 / 4 !important;line-height:1.3 !important}
 .screen-hr-boats .hr-boat-members{
   grid-column:1 / -1 !important;min-width:0 !important;overflow-wrap:anywhere !important;
-  white-space:normal !important;line-height:1.4 !important;font-size:13px !important;
+  white-space:normal !important;line-height:1.4 !important;font-size:14px !important;
   color:#415874 !important;font-weight:500 !important;
 }
 .screen-hr-boats #hrBoatRanking{gap:2px !important}
@@ -18801,12 +18805,13 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!vessel||!vessel.isConnected)return;
     const count=Math.max(0,Math.min(10,Math.round(Number(stage||0)*10)));
     const tilt=Math.min(count,5)*12;
-    const dive=count<=5 ? count*5 : 25 + (count-5)*17;
-    const opacity=count<=8 ? 1 : Math.max(.68,1-(count-8)*.14);
+    const dive=count<=5 ? 0 : (count-5)*8;
+    const opacity=count===10 ? 0 : count>5 ? Math.max(.72,1-(count-5)*.07) : 1;
     vessel.classList.toggle('hr-boat-instant-reset',instant);
     vessel.style.setProperty('--boat-tilt',`${tilt}deg`);
     vessel.style.setProperty('--boat-dive',`${dive}px`);
     vessel.style.setProperty('--boat-opacity',String(opacity));
+    vessel.style.setProperty('--boat-wake-opacity',count===10?'0':count>5?'.4':'.8');
     if(instant)requestAnimationFrame(()=>requestAnimationFrame(()=>{
       if(vessel.isConnected)vessel.classList.remove('hr-boat-instant-reset');
     }));
