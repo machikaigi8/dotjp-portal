@@ -9178,6 +9178,8 @@ async function init() {
   portalSheetInstall();
   window.addEventListener("resize", fitCanvas);
   window.visualViewport?.addEventListener("resize", fitCanvas);
+  window.addEventListener("orientationchange", fitCanvas);
+  document.getElementById("app")?.addEventListener("scroll", portalSyncMobileViewport, {passive:true});
   window.addEventListener("hashchange", routeFromHash);
   wireActions();
   installYesterdayActivityActions();
@@ -10118,6 +10120,11 @@ function showScreen(name, updateHash = true, recordHistory = true) {
   });
   state.currentScreen = name;
   fitCanvas();
+  if (previousScreen !== name && document.documentElement.classList.contains("portal-mobile")) {
+    const app = document.getElementById("app");
+    if (app) { app.scrollLeft = 0; app.scrollTop = 0; }
+    portalSyncMobileViewport();
+  }
 
   if (name === "task-start") renderStartTasks();
   if (name === "home") { refreshTaskUi(); void displayYesterdayActivity(); }
@@ -15625,34 +15632,53 @@ function showToast(message) {
   showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
 }
 
+function portalMobileLayout(width) {
+  const phone = navigator.userAgentData?.mobile === true ||
+    /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(navigator.userAgent || "");
+  return width <= 700 || (width <= 980 && (phone || matchMedia("(pointer: coarse)").matches));
+}
+function portalSyncMobileViewport() {
+  const app = document.getElementById("app"), frame = document.getElementById("canvasFrame");
+  if (!app || !frame || !document.documentElement.classList.contains("portal-mobile")) return;
+  const scale = Math.max(0.1, Number(app.dataset.canvasScale) || 1);
+  frame.style.setProperty("--portal-visible-top", `${app.scrollTop / scale}px`);
+  frame.style.setProperty("--portal-visible-left", `${app.scrollLeft / scale}px`);
+  frame.style.setProperty("--portal-visible-width", `${app.clientWidth / scale}px`);
+  frame.style.setProperty("--portal-visible-height", `${app.clientHeight / scale}px`);
+}
 function fitCanvas() {
   const viewport = window.visualViewport;
-  const width = viewport?.width || window.innerWidth;
-  const height = viewport?.height || window.innerHeight;
+  const width = viewport?.width || innerWidth;
+  const height = viewport?.height || innerHeight;
+  const mobile = portalMobileLayout(width);
+  document.documentElement.classList.toggle("portal-mobile", mobile);
+  document.documentElement.dataset.portalLayout = mobile ? "mobile" : "desktop";
   const banner = document.getElementById("portalSupportBanner");
-  const reservedHeight = banner && !banner.hidden
-    ? Math.ceil(banner.getBoundingClientRect().height) + 16
-    : 0;
+  const reservedHeight = banner && !banner.hidden ? Math.ceil(banner.getBoundingClientRect().height) + 16 : 0;
   const availableHeight = Math.max(100, height - reservedHeight);
   const compact = state.currentScreen === "client-send";
-  const virtualWidth = compact ? 800 : 1440;
-  const virtualHeight = compact ? 900 : 1024;
-  const scale = Math.min(width / virtualWidth, availableHeight / virtualHeight);
-
+  const mobileSizes = { "task-start": [560,1190], "home": [560,2030], "hr-daily-tasks": [560,1760] };
+  const stage = mobile ? mobileSizes[state.currentScreen] : null;
+  const virtualWidth = stage ? stage[0] : compact ? 800 : 1440;
+  const virtualHeight = stage ? stage[1] : compact ? 900 : 1024;
+  const scale = mobile ? Math.min(1, Math.max(stage ? 0.6 : 0.62, width / virtualWidth))
+    : Math.min(width / virtualWidth, availableHeight / virtualHeight);
   const frame = document.getElementById("canvasFrame");
   const holder = document.getElementById("canvasHolder");
   const app = document.getElementById("app");
   if (!frame || !holder) return;
-
   if (app) {
     app.style.boxSizing = "border-box";
     app.style.paddingTop = reservedHeight ? `${reservedHeight}px` : "0px";
+    app.dataset.canvasScale = String(scale);
   }
   frame.style.setProperty("width", `${virtualWidth}px`, "important");
   frame.style.setProperty("height", `${virtualHeight}px`, "important");
   frame.style.transform = `scale(${scale})`;
   holder.style.width = `${virtualWidth * scale}px`;
   holder.style.height = `${virtualHeight * scale}px`;
+  holder.style.marginInline = mobile && virtualWidth*scale <= width ? "auto" : "0";
+  portalSyncMobileViewport();
 }
 
 function parseJson(value, fallback) {
@@ -20131,5 +20157,92 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
 });
 </script>
+<style>
+html.portal-mobile,html.portal-mobile body{overflow:hidden!important;overscroll-behavior:none}
+html.portal-mobile #app:not([hidden]){display:block!important;overflow:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;scrollbar-width:thin;padding-inline:0!important;place-items:unset!important}
+html.portal-mobile #app[hidden]{display:none!important}
+html.portal-mobile #canvasHolder{display:block!important;position:relative!important;flex:none!important}
+html.portal-mobile #canvasFrame{min-width:0!important;min-height:0!important;transform-origin:0 0!important}
+html.portal-mobile .screen.is-active button:focus-visible,html.portal-mobile .screen.is-active a:focus-visible{outline:3px solid #ffb321!important;outline-offset:2px!important}
+html.portal-mobile .screen-task-start,html.portal-mobile .screen-home,html.portal-mobile .screen-hr-boats{width:560px!important;min-width:560px!important;max-width:560px!important;overflow:visible!important}
+html.portal-mobile .screen-task-start{height:1190px!important;min-height:1190px!important;max-height:1190px!important}
+html.portal-mobile .screen-home{height:2030px!important;min-height:2030px!important;max-height:2030px!important}
+html.portal-mobile .screen-hr-boats{height:1760px!important;min-height:1760px!important;max-height:1760px!important;overflow:hidden!important}
+html.portal-mobile .screen-task-start .start-panel{left:16px!important;top:23px!important;width:528px!important;height:1020px!important;padding:24px 20px!important;overflow-y:auto!important;overflow-x:hidden!important}
+html.portal-mobile .screen-task-start .task-picker-panel h1{font-size:42px!important}
+html.portal-mobile .screen-task-start .start-subtitle{font-size:28px!important}
+html.portal-mobile .screen-task-start .start-week-label{font-size:20px!important}
+html.portal-mobile .screen-task-start .start-task-board{height:420px!important}
+html.portal-mobile .screen-task-start .start-task-board-head{font-size:25px!important;padding:0 12px!important}
+html.portal-mobile .screen-task-start .start-task-list{padding:10px!important}
+html.portal-mobile .screen-task-start .start-task-item{grid-template-columns:93px minmax(0,1fr)!important;gap:8px!important;padding:8px!important}
+html.portal-mobile .screen-task-start .start-task-title{font-size:23px!important}
+html.portal-mobile .screen-task-start .start-task-item .task-type-badge{font-size:16px!important;min-width:0!important}
+html.portal-mobile .screen-task-start .preset-task-board{height:260px!important}
+html.portal-mobile .screen-task-start .preset-task-grid{grid-template-columns:1fr!important;grid-auto-rows:76px!important;gap:10px!important;overflow-y:auto!important;padding:10px 14px!important}
+html.portal-mobile .screen-task-start .preset-task-button{font-size:27px!important;height:72px!important}
+html.portal-mobile .screen-task-start .selected-task-line{font-size:23px!important;white-space:normal!important}
+html.portal-mobile .screen-task-start > .start-task-button{left:125px!important;top:1075px!important;width:310px!important;height:78px!important;font-size:38px!important}
+html.portal-mobile .screen-home > .user-name{left:18px!important;top:20px!important;width:340px!important;font-size:26px!important}
+html.portal-mobile .screen-home .home-region-current{left:auto!important;right:17px!important;top:18px!important;width:146px!important;height:55px!important;font-size:38px!important;line-height:55px!important}
+html.portal-mobile .screen-home .task-end-button{left:360px!important;top:91px!important;width:180px!important;height:73px!important;flex-direction:row!important;gap:4px!important;font-size:26px!important}
+html.portal-mobile .screen-home .home-summary{left:16px!important;top:183px!important;width:528px!important;height:457px!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:repeat(3,150px)!important;overflow:hidden!important}
+html.portal-mobile .screen-home .home-summary .summary-cell{width:100%!important;min-width:0!important;height:150px!important;border-right:0!important;border-bottom:2px solid var(--navy)!important;padding:6px 12px!important}
+html.portal-mobile .screen-home .home-summary .summary-cell:last-child{border-bottom:0!important}
+html.portal-mobile .screen-home .home-summary .summary-title{font-size:26px!important;line-height:31px!important}
+html.portal-mobile .screen-home .home-summary .summary-value{font-size:21px!important}
+html.portal-mobile .screen-home .task-summary-list button.summary-task-row{font-size:21px!important;min-height:35px!important;height:35px!important;max-height:35px!important;line-height:29px!important}
+html.portal-mobile .screen-home .department-panel{left:16px!important;top:668px!important;width:528px!important;height:777px!important;border-width:4px!important}
+html.portal-mobile .screen-home .department-panel h2{left:12px!important;top:10px!important;font-size:32px!important;line-height:38px!important}
+html.portal-mobile .screen-home .region-switch{right:10px!important;top:10px!important;width:236px!important;height:102px!important;grid-template-columns:repeat(2,110px)!important;grid-template-rows:repeat(2,45px)!important;border-width:4px!important}
+html.portal-mobile .screen-home .region-switch .region-button{width:110px!important;height:45px!important;font-size:26px!important}
+html.portal-mobile .screen-home .department-grid{left:12px!important;top:132px!important;width:496px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:88px!important;gap:13px!important}
+html.portal-mobile .screen-home .department-grid > *{grid-column:auto!important;grid-row:auto!important;width:100%!important;height:88px!important;min-width:0!important;font-size:28px!important;line-height:1.2!important;white-space:normal!important;padding:5px!important}
+html.portal-mobile .screen-home .links-panel{left:16px!important;top:1472px!important;width:528px!important;height:460px!important;border-width:4px!important}
+html.portal-mobile .screen-home .links-panel h2{left:12px!important;top:10px!important;font-size:31px!important}
+html.portal-mobile .screen-home .links-panel .links-grid{left:12px!important;top:136px!important;width:496px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+html.portal-mobile .screen-home .links-panel .green-menu{width:100%!important;height:90px!important;font-size:27px!important;line-height:1.2!important;padding:8px!important}
+html.portal-mobile .screen-home .home-manager-shortcut{right:14px!important;top:12px!important;max-width:210px!important;font-size:19px!important}
+html.portal-mobile .screen-home .line-settings-entry{right:14px!important;top:69px!important;width:162px!important;height:48px!important;font-size:22px!important}
+html.portal-mobile .screen-home .line-unlink-entry{right:14px!important;top:67px!important;font-size:17px!important}
+html.portal-mobile .screen-home .home-task-detail-backdrop,html.portal-mobile .screen-home .line-settings-overlay{position:absolute!important;inset:auto!important;left:var(--portal-visible-left,0px)!important;top:var(--portal-visible-top,0px)!important;width:var(--portal-visible-width,560px)!important;height:var(--portal-visible-height,900px)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:18px!important;box-sizing:border-box!important}
+html.portal-mobile .screen-home .home-task-detail-backdrop[hidden],html.portal-mobile .screen-home .line-settings-overlay[hidden]{display:none!important}
+html.portal-mobile .screen-home .home-task-detail-panel,html.portal-mobile .screen-home .line-settings-panel{width:100%!important;max-width:100%!important;max-height:calc(var(--portal-visible-height,900px) - 36px)!important;overflow-y:auto!important;padding:22px!important;box-sizing:border-box!important}
+html.portal-mobile .screen-home .home-task-detail-field{grid-template-columns:105px minmax(0,1fr)!important}
+html.portal-mobile .screen-hr-boats > .user-name{left:20px!important;top:22px!important;width:510px!important;font-size:25px!important}
+html.portal-mobile .screen-hr-boats .hr-figma-tabs{left:12px!important;top:82px!important;width:536px!important;height:57px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;column-gap:8px!important}
+html.portal-mobile .screen-hr-boats .hr-figma-tab{width:100%!important;height:56px!important;font-size:21px!important;line-height:56px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-page{left:14px!important;top:151px!important;width:532px!important;height:1420px!important;padding:9px 0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+html.portal-mobile .screen-hr-boats .hr-boat-header{display:flex!important;flex-wrap:wrap!important;gap:10px!important;align-items:flex-start!important;min-height:0!important}
+html.portal-mobile .screen-hr-boats .hr-boat-header h1{font-size:27px!important;line-height:1.32!important;overflow-wrap:anywhere!important}
+html.portal-mobile .screen-hr-boats .hr-boat-header p{font-size:19px!important;line-height:1.45!important;margin:6px 0!important;max-width:530px!important;white-space:normal!important}
+html.portal-mobile .screen-hr-boats .hr-boat-header #hrBoatRefresh{font-size:20px!important;min-height:49px!important;padding:9px 14px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-status{font-size:18px!important;line-height:1.35!important;min-height:21px!important;margin:5px 0 8px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-main{display:flex!important;flex-direction:column!important;gap:13px!important;flex:1 1 auto!important;height:auto!important;min-height:0!important;overflow:hidden!important}
+html.portal-mobile .screen-hr-boats .hr-boat-water{width:100%!important;height:595px!important;min-height:595px!important;flex:0 0 595px!important;padding:12px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-water-head{font-size:18px!important;height:31px!important;gap:7px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-water-head strong{font-size:23px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-lanes{margin-top:8px!important;height:calc(100% - 43px)!important;gap:7px!important;overflow-y:auto!important}
+html.portal-mobile .screen-hr-boats .hr-boat-name{width:168px!important;max-width:168px!important;font-size:19px!important;line-height:1.2!important}
+html.portal-mobile .screen-hr-boats .hr-boat-sink-counter{width:168px!important;max-width:168px!important;font-size:16px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-side{width:100%!important;height:auto!important;min-height:0!important;flex:1 1 auto!important}
+html.portal-mobile .screen-hr-boats .hr-boat-side-tabs button{min-height:48px!important;font-size:19px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-standings{overflow:auto!important;padding:9px 12px!important}
+html.portal-mobile .screen-hr-boats #hrBoatRanking{overflow-y:auto!important;overflow-x:hidden!important}
+html.portal-mobile .screen-hr-boats .hr-boat-rank{min-height:105px!important;padding:9px 2px!important;font-size:20px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-rank small,html.portal-mobile .screen-hr-boats .hr-boat-members{font-size:16px!important;line-height:1.45!important}
+html.portal-mobile .screen-hr-boats .hr-boat-legend{font-size:16px!important;line-height:1.45!important;padding:8px 0!important}
+html.portal-mobile .screen-hr-boats .hr-boat-admin{overflow-y:auto!important}
+html.portal-mobile .screen-hr-boats .hr-boat-admin-grid label{font-size:18px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-admin-grid input,html.portal-mobile .screen-hr-boats .hr-boat-admin-grid select{min-height:45px!important;font-size:18px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-admin-grid button{min-height:44px!important;font-size:18px!important}
+html.portal-mobile .screen-hr-boats [data-common-back]{left:15px!important;top:1610px!important;width:190px!important;height:70px!important;line-height:70px!important;font-size:38px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-overlay{position:absolute!important;inset:auto!important;left:var(--portal-visible-left,0px)!important;top:var(--portal-visible-top,0px)!important;width:var(--portal-visible-width,560px)!important;height:var(--portal-visible-height,900px)!important;padding:14px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-card{width:100%!important;max-height:100%!important;min-height:0!important;padding:17px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-header h2{font-size:24px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-summary{font-size:18px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-person-title,html.portal-mobile .screen-hr-boats .hr-boat-score-person-title strong{font-size:20px!important}
+html.portal-mobile .screen-hr-boats .hr-boat-score-metrics{grid-template-columns:1fr!important;font-size:17px!important}
+</style>
 </body>
 </html>
