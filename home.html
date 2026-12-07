@@ -6835,6 +6835,7 @@ line-height: 1.5 !important;
 .screen-marketing .mark-chat-message.is-user{align-self:flex-end;background:#edf0f6;border-radius:19px;padding:11px 15px;max-width:86%;line-height:1.55}
 .screen-marketing .mark-chat-references{align-self:flex-start;max-width:94%;margin-left:34px;display:flex;flex-direction:column;gap:5px;font:13px/1.5 Inter,'Noto Sans JP',sans-serif;background:#f5f7fb;padding:10px 12px;border:1px solid #e1e5ee;border-radius:10px;overflow-wrap:anywhere}
 .screen-marketing .mark-chat-references a{color:#255aba;text-decoration:underline}
+.screen-marketing .mark-chat-shared-author{font-size:12px;font-weight:700;color:#446787;margin:10px 15px 2px;padding-top:3px;border-top:1px solid #dce4ee}
 .screen-marketing .mark-chat-form{display:flex;gap:8px;margin:4px 15px 0;align-items:flex-end;padding:5px 6px 5px 12px;border:1px solid #cbd2df;border-radius:18px;background:#fff;box-shadow:0 2px 10px #263c5412;flex-shrink:0}
 .screen-marketing .mark-chat-form:focus-within{border-color:#8b9ab5;box-shadow:0 0 0 2px #e0e6f2}
 .screen-marketing .mark-chat-form textarea{min-width:0;flex:1;resize:none;max-height:110px;min-height:38px;height:40px;font-size:15px;line-height:1.55;border:0;outline:0;background:transparent;padding:9px 0 6px;color:#182638}
@@ -7217,7 +7218,7 @@ line-height: 1.5 !important;
       <div class="mark-figma-chat">
         <div class="mark-chat-header">
           <span class="mark-chat-avatar" aria-hidden="true">✦</span>
-          <div><div class="mark-chat-title">マーケティングAI</div><div class="mark-chat-subtitle">困りごとを解決する外部サイトを紹介します</div></div>
+          <div><div class="mark-chat-title">マーケティングAI</div><div class="mark-chat-subtitle">同じ支部のメンバーで会話を共有します。質問と回答は支部内に公開されます。</div></div>
         </div>
         <div class="mark-chat-messages" id="markChatMessages" aria-live="polite" role="log" aria-label="AIとの会話">
           <div class="mark-chat-empty" id="markChatEmpty"><strong>どんなことで困っていますか？</strong><span>役立つ外部サイトと活用方法を紹介します。紹介URLを押すと右側の「見ているURL」に反映されます。</span></div>
@@ -12649,7 +12650,9 @@ async function portalFetch(path, options = {}) {
   const region=['kanto','miyagi','kansai','hiroshima','kumamoto'].includes(state.region)?state.region:'kanto';
   const sharedMarketing=path.startsWith('/api/marketing/') ||
     (path.startsWith('/api/department-materials')&&deptMaterialCurrentDepartment()==='mark');
-  if(!isGet&&!sharedMarketing&&path!=='/api/me/initial-region'&&
+  const developerRosterWrite=state.isDeveloper&&
+    (path==='/api/roster/save'||path==='/api/roster/delete');
+  if(!isGet&&!sharedMarketing&&!developerRosterWrite&&path!=='/api/me/initial-region'&&
      state.preferredRegion&&region!==state.preferredRegion)
     throw new Error('他支部の情報は閲覧専用です。所属支部に戻してください。');
   const key=isGet?`${token}|${supportToken}|${region}|${path}`:null;
@@ -13346,7 +13349,7 @@ function renderFigmaRoster() {
           Number(item.is_representative) === 1 ? '代表' : '',
           Number(item.is_developer) === 1 ? '開発' : ''
         ].filter(Boolean).join('・'))}</span>
-        <button type="button" class="figma-hp-roster-change" data-figma-roster-change="${Number(item.id)}" ${group!=='未振り分け'&&({宮城:'miyagi',関東:'kanto',関西:'kansai',広島:'hiroshima',熊本:'kumamoto'})[group]!==state.preferredRegion?'disabled title="他支部は閲覧専用"':''} aria-label="${escapeHtml(item.name)}の名簿を変更">[変更]</button>
+        <button type="button" class="figma-hp-roster-change" data-figma-roster-change="${Number(item.id)}" ${group!=='未振り分け'&&({宮城:'miyagi',関東:'kanto',関西:'kansai',広島:'hiroshima',熊本:'kumamoto'})[group]!==state.preferredRegion&&!state.isDeveloper?'disabled title="他支部は閲覧専用"':''} aria-label="${escapeHtml(item.name)}の名簿を変更">[変更]</button>
       </div>`).join('');
   }
   document.querySelectorAll('[data-figma-roster-change]').forEach(button => {
@@ -17651,7 +17654,7 @@ showScreen=function(name,...args){
   return result;
 };
 
-const markFigState={screen:'home',region:'tokyo',sourceEntries:[],selectedSource:null,selectionUrl:'',feedback:null,feedbackSaving:false,feedbackRequest:0,archiveRequest:0,sourceEditorId:0,chatBusy:false};
+const markFigState={screen:'home',region:'tokyo',sourceEntries:[],selectedSource:null,selectionUrl:'',feedback:null,feedbackSaving:false,feedbackRequest:0,archiveRequest:0,sourceEditorId:0,chatBusy:false,chatHistoryRequest:0};
 const markFigEl=id=>document.getElementById(id);
 const markFigRegions={tokyo:'東京',miyagi:'宮城',hiroshima:'広島',kumamoto:'熊本',kansai:'関西'};
 const markFigRegionOrder=['miyagi','tokyo','kansai','hiroshima','kumamoto'];
@@ -17699,7 +17702,10 @@ function marketingFigmaScreen(view){
   markFigEl('markNavKnowledge').classList.toggle('is-current',view!=='home');
   for(const [id,on] of [['markTabInformation',view==='info'||view==='archive'],['markTabBoard',view==='board'||view==='posts'],['markTabSources',view==='sources']])markFigEl(id).classList.toggle('is-current',on);
   if(view==='sources')void marketingFigmaLoadSources();
-  if(view==='info')marketingFigmaRenderRegions();
+  if(view==='info'){
+    marketingFigmaRenderRegions();
+    void marketingFigmaSharedChatLoad();
+  }
   marketingFigmaApplyAccess();
 }
 function marketingFigmaRegion(region){
@@ -17950,6 +17956,44 @@ function marketingFigmaOpenBoard(type){
   markFigEl('markBoardHeading').textContent={question:'質問掲示板',resource:'投稿／サイト共有掲示板',case:'成功体験共有掲示板'}[type]||'マーケー示板';
   marketingFigmaScreen('posts');marketingView('list');void marketingLoad(true);
 }
+async function marketingFigmaSharedChatLoad(){
+  if(markFigState.chatBusy||markFigState.screen!=='info'||!state.user?.email)return;
+  const region=marketingFigmaOwnRegion();
+  const requestId=++markFigState.chatHistoryRequest;
+  try{
+    const data=await portalFetch('/api/marketing/ai/history?region='+encodeURIComponent(region));
+    if(requestId!==markFigState.chatHistoryRequest||markFigState.chatBusy||
+       markFigState.screen!=='info'||region!==marketingFigmaOwnRegion())return;
+    const messages=Array.isArray(data.messages)?data.messages:[];
+    const list=markFigEl('markChatMessages'),empty=markFigEl('markChatEmpty');
+    const shouldScroll=list.scrollHeight-list.scrollTop-list.clientHeight<110;
+    list.replaceChildren(empty);
+    empty.hidden=messages.length>0;
+    for(const message of messages){
+      const author=document.createElement('div');author.className='mark-chat-shared-author';
+      author.textContent=String(message.author_name||'支部員')+' の質問';list.append(author);
+      const question=document.createElement('div');question.className='mark-chat-message is-user';
+      question.textContent=String(message.prompt||'');list.append(question);
+      const answer=document.createElement('div');answer.className='mark-chat-message';
+      marketingFigmaRenderAiAnswer(answer,String(message.reply||''));list.append(answer);
+      const refs=Array.isArray(message.references)?message.references:[];
+      if(refs.length){
+        const box=document.createElement('div');box.className='mark-chat-references';
+        const heading=document.createElement('strong');heading.textContent='参照した分析情報源';box.append(heading);
+        for(const item of refs){
+          const link=marketingFigmaSiteLink(item.url,'['+item.number+'] '+item.title,region);
+          if(link)box.append(link);
+        }
+        list.append(box);
+      }
+    }
+    if(shouldScroll)list.scrollTop=list.scrollHeight;
+    if(!messages.length)markFigEl('markChatStatus').textContent='このAIの会話は自支部内で共有されます。最初の質問を送信してください。';
+  }catch(error){
+    if(requestId===markFigState.chatHistoryRequest)
+      markFigEl('markChatStatus').textContent='共有チャットの履歴を取得できません：'+(error.message||'再試行してください');
+  }
+}
 async function marketingFigmaChat(e){
   e.preventDefault();if(markFigState.chatBusy)return;
   const prompt=markFigEl('markChatPrompt').value.trim();if(!prompt)return;
@@ -17976,7 +18020,12 @@ async function marketingFigmaChat(e){
       `自支部の登録情報源${count}件から本文を取得できませんでした。回答に登録資料の裏付けはありません。`;
     markFigEl('markChatStatus').textContent=note+(unreadable.length?` 読めなかったURL：${unreadable.map(x=>x.title).join('、').slice(0,170)}。`:'');
   }catch(error){reply.textContent='AIを利用できません：'+(error.message||'設定を確認してください');}
-  finally{list.scrollTop=list.scrollHeight;markFigState.chatBusy=false;markFigEl('markChatSend').disabled=false;}
+  finally{
+    list.scrollTop=list.scrollHeight;
+    markFigState.chatBusy=false;
+    markFigEl('markChatSend').disabled=false;
+    void marketingFigmaSharedChatLoad();
+  }
 }
 document.addEventListener('DOMContentLoaded',()=>{
   markFigEl('markNavKnowledge').addEventListener('click',()=>marketingFigmaScreen('knowledge'));
@@ -18000,6 +18049,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   marketingFigmaRegion(marketingFigmaOwnRegion());
   markFigEl('markSourcesRegion').value=marketingFigmaOwnRegion();
+  window.setInterval(()=>{
+    if(document.visibilityState==='visible'&&state.currentScreen==='department-mark'&&markFigState.screen==='info')
+      void marketingFigmaSharedChatLoad();
+  },20000);
+  window.addEventListener('focus',()=>{
+    if(state.currentScreen==='department-mark'&&markFigState.screen==='info')
+      void marketingFigmaSharedChatLoad();
+  });
 });
 const DEPT_MATERIAL_LABELS={cons:'コンス',mark:'マーケティング',hr:'人事局',pg:'プログラム',client:'クライアント',office:'事務局',rep:'代表'};
 const departmentMaterialState={department:location.hash==='#department-materials' ? (['cons','mark','hr','pg','office','rep'].includes(sessionStorage.getItem('dotjp_material_department')) ? sessionStorage.getItem('dotjp_material_department') : 'pg') : 'cons',scope:'',items:[],canEdit:false,seq:0,editing:0};
