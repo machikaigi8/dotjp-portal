@@ -20474,7 +20474,7 @@ html.portal-mobile .screen-marketing .mark-archive-pane{
   position:absolute!important;left:12px!important;top:95px!important;
   width:508px!important;height:1060px!important;overflow-y:auto!important;overflow-x:hidden!important;
 }
-html.portal-mobile .screen-marketing .mark-board-landing{
+html.portal-mobile .screen-marketing .mark-board-landing:not([hidden]){
   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
   grid-auto-rows:174px!important;gap:12px!important;align-content:start!important;
 }
@@ -20501,6 +20501,11 @@ html.portal-mobile .screen-marketing .mark-source-editor-box > div{
 html.portal-mobile .screen-marketing .mark-figma-add{
   left:275px!important;top:1458px!important;width:260px!important;height:66px!important;
   font-size:28px!important;
+}
+html.portal-mobile .screen .portal-dept-menu > button[hidden],
+html.portal-mobile .screen .cons-v146-nav > button[hidden],
+html.portal-mobile .screen .hr-figma-tabs > button[hidden]{
+  display:none!important;
 }
 </style>
 </body>
