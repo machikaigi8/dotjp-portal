@@ -7981,6 +7981,7 @@ line-height: 1.5 !important;
             <input id="clientCompany" type="text" value="読み込み中…" readonly aria-readonly="true" data-client-copy-label="会社名" title="クリックして会社名をコピー">
           </label>
           <div id="clientQueueSummary" class="client-queue-summary" aria-live="polite"></div>
+          <button id="clientFormRetryPending" type="button" hidden title="失敗した書き込みをもう一度実行する">保存失敗を再試行</button>
           <label class="client-form-control" style="--cf-x:460px;--cf-y:331px;--cf-w:260px;" for="clientType">
             <span>種別</span>
             <input id="clientType" type="text" autocomplete="off" value="協業・提携などのご相談" readonly aria-readonly="true" data-client-copy-label="種別" title="クリックしてコピー">
@@ -9250,6 +9251,8 @@ async function init() {
     void syncLegacySessionsToD1();
     void loadPersonalWorkSessions();
     // Prefetch the assigned company queue while other dashboard data loads.
+    clientFormPending();
+    void clientFormDrainPending();
     void loadClientCompanies(false, true);
     void refreshRemoteTasks().then(()=>refreshTaskUi()).catch(error=>console.warn('Background task fetch failed',error));
 
@@ -9339,6 +9342,97 @@ let clientSheetCompanies = [];
 let clientSheetFetchedAt = 0;
 let clientSheetInFlight = null;
 let clientMarkSentBusy = false;
+let clientFormQueue = [];
+let clientFormQueueOwner = "";
+let clientFormQueueRunning = false;
+
+function clientFormQueueKey(){ return userSessionKey("client_form_write_queue_v1"); }
+function clientFormPending(){
+  const owner=userIdentity();
+  if(clientFormQueueOwner!==owner){
+    clientFormQueueOwner=owner;
+    const stored=parseJson(sessionStorage.getItem(clientFormQueueKey()),[]);
+    clientFormQueue=Array.isArray(stored)?stored.filter(x=>
+      Number.isSafeInteger(Number(x?.row))&&Number(x.row)>0&&
+      String(x?.company||'').trim()&&String(x?.region||'').trim()
+    ).slice(0,300).map(x=>({
+      row:Number(x.row),company:String(x.company),region:String(x.region),
+      active_id:Number(x.active_id)||0,createdAt:Number(x.createdAt)||Date.now(),
+      status:x.status==='failed'?'failed':'queued',error:String(x.error||'').slice(0,220)
+    })):[];
+  }
+  return clientFormQueue;
+}
+function clientFormSavePending(){
+  try{
+    sessionStorage.setItem(clientFormQueueKey(),JSON.stringify(clientFormPending()));
+    return true;
+  }catch(error){
+    console.warn('Client form queue storage failed',error);
+    showToast('端末への保存待ち記録に失敗しました。空き容量を確認してください。');
+    return false;
+  }
+}
+function clientFormRetryPending(){
+  const failures=clientFormPending().filter(x=>x.status==='failed');
+  if(!failures.length)return;
+  failures.forEach(x=>{x.status='queued';x.error='';});
+  if(!clientFormSavePending()){
+    failures.forEach(x=>x.status='failed');
+    return;
+  }
+  syncClientCompanySelection();
+  void clientFormDrainPending();
+}
+async function clientFormDrainPending(){
+  if(clientFormQueueRunning)return;
+  clientFormQueueRunning=true;
+  const owner=userIdentity();
+  try{
+    while(owner===userIdentity()){
+      const item=clientFormPending().find(x=>x.status==='queued');
+      if(!item)break;
+      // Never write an earlier branch's work under a different branch.
+      if(item.region!==state.region)break;
+      item.status='writing';
+      if(!clientFormSavePending()){item.status='failed';break;}
+      syncClientCompanySelection();
+      try{
+        const data=await portalFetch('/api/client/mark-sent',{
+          method:'POST',timeoutMs:30000,
+          body:{row:item.row,company:item.company,region:item.region,
+            active_id:item.active_id,fast:true}
+        });
+        if(owner!==userIdentity())break;
+        if(data.recorded===true)recordClientSentRow(item.row);
+        clientFormQueue=clientFormPending().filter(x=>x!==item);
+        clientFormSavePending();
+        clientSheetCompanies=clientSheetCompanies.filter(x=>Number(x.row)!==item.row);
+        clientSheetFetchedAt=Date.now();
+        syncClientCompanySelection();
+        if(data.completion){
+          void clientMailApplyCompletion(data.completion).catch(error=>
+            console.warn('Client form task completion follow-up failed',error));
+        }
+      }catch(error){
+        item.status='failed';
+        item.error=String(error?.message||error||'原因不明').slice(0,220);
+        clientFormSavePending();
+        syncClientCompanySelection();
+        showToast(`企業行${item.row}の保存を確認できません：${item.error}（再試行できます）`);
+      }
+    }
+  }finally{
+    clientFormQueueRunning=false;
+    // Server-side eligibility can change while processing. Refresh only
+    // when the preloaded local queue has been exhausted.
+    if(owner===userIdentity()&&!clientFormPending().length&&
+       clientSheetFetchedAt&&!selectedClientCompany()){
+      void loadClientCompanies(true,true);
+    }
+    syncClientCompanySelection();
+  }
+}
 
 // 関東専用の一時スキップ。スプレッドシートのM/N列やD1は更新しない。
 // sessionStorageを使うためページ再読込でも保持し、ログアウト時に破棄できる。
@@ -9355,7 +9449,11 @@ function clientSkippedRows() {
 
 function selectedClientCompany() {
   const skipped = new Set(clientSkippedRows());
-  return clientSheetCompanies.find((company) => !skipped.has(Number(company.row))) || null;
+  const pending=new Set(clientFormPending().map(x=>Number(x.row)));
+  const confirmed=new Set(clientSentRows().map(Number));
+  return clientSheetCompanies.find(company=>
+    !skipped.has(Number(company.row))&&!pending.has(Number(company.row))&&!confirmed.has(Number(company.row))
+  )||null;
 }
 
 function skipClientCompany() {
@@ -9399,7 +9497,22 @@ function syncClientCompanySelection() {
 
   const skipped = new Set(clientSkippedRows());
   const skippedCount = clientSheetCompanies.filter((c) => skipped.has(Number(c.row))).length;
-  const remainingCount = clientSheetCompanies.length - skippedCount;
+  const pending=clientFormPending();
+  const excluded=new Set([...pending.map(x=>Number(x.row)),...clientSentRows().map(Number)]);
+  const remainingCount=clientSheetCompanies.filter(x=>
+    !skipped.has(Number(x.row))&&!excluded.has(Number(x.row))
+  ).length;
+  const savingCount=pending.filter(x=>x.status!=='failed').length;
+  const failedCount=pending.length-savingCount;
+  const retry=document.getElementById('clientFormRetryPending');
+  if(retry){
+    retry.hidden=failedCount===0;
+    retry.title=failedCount
+      ?pending.filter(x=>x.status==='failed').map(x=>`行${x.row}: ${x.error}`).join('\n')
+      :'';
+  }
+  const writeStatus=(savingCount?` ／ 保存待ち ${savingCount}件`:'')+
+    (failedCount?` ／ 保存失敗 ${failedCount}件（再試行）`:'');
   companyInput.value = company?.name || (clientSheetFetchedAt
     ? (skippedCount > 0 ? "今回の企業はすべて確認済み（スキップあり）" : "未対応の担当企業はありません")
     : "企業を読み込み中…");
@@ -9408,10 +9521,12 @@ function syncClientCompanySelection() {
   sentButton.disabled = clientMarkSentBusy || !company;
   skipButton.disabled = clientMarkSentBusy || !company;
   count.textContent = company
-    ? `残り ${remainingCount}社 ／ 今回スキップ ${skippedCount}社 ／ 行番号 ${company.row}`
-    : skippedCount > 0
-      ? `今回の候補は終了（スキップ ${skippedCount}社）。ログアウト後に再表示されます`
-      : "未対応の担当企業はありません";
+    ? `残り ${remainingCount}社 ／ 今回スキップ ${skippedCount}社 ／ 行番号 ${company.row}${writeStatus}`
+    : pending.length
+      ? `表示できる次の企業はありません${writeStatus}`
+      : skippedCount>0
+        ? `今回の候補は終了（スキップ ${skippedCount}社）。ログアウト後に再表示されます`
+        : "未対応の担当企業はありません";
 
   if (!company) {
     link.removeAttribute("href");
@@ -9501,42 +9616,30 @@ function syncClientSendCountToReport() {
   updateFinishButtonState();
 }
 
-async function markClientCompanySent() {
-  if (clientMarkSentBusy) return;
-  const current = selectedClientCompany();
-  if (!current) {
-    showToast("未対応の担当企業がありません");
+function markClientCompanySent() {
+  if(clientMarkSentBusy)return;
+  const current=selectedClientCompany();
+  if(!current){
+    showToast('未対応の担当企業がありません');
     return;
   }
-  clientMarkSentBusy = true;
-  syncClientCompanySelection();
-  try {
-    const data = await portalFetch("/api/client/mark-sent", {
-      method: "POST",
-      body: { row: current.row, company: current.name, ...clientMailCompletionContext() }
-    });
-    if (data.recorded) recordClientSentRow(current.row);
-    clientSheetCompanies = Array.isArray(data.companies)
-      ? data.companies
-      : clientSheetCompanies.filter((c) => c.row !== current.row);
-    clientSheetFetchedAt = Date.now();
-    // Edge's right pane is controlled by the browser, not by window.open().
-    // The next company's link is refreshed by syncClientCompanySelection().
-    showToast(data.recorded
-      ? `送信済み：N列をTRUEに更新しました（今回 ${clientSentRows().length}件）`
-      : "送信済みに変更しました。記録済みのため重複集計はしません");
-    await clientMailApplyCompletion(data.completion);
-    if(data.completion?.reason==='retry')showToast(data.completion.error);
-    else if(data.completion?.completed?.length)showToast('企業対応タスクが完了しました。');
-  } catch (error) {
-    showToast(`送信済みにできませんでした：${error.message}`);
-    // Reload if the sheet changed in the meantime.
-    clientSheetFetchedAt = 0;
-    await loadClientCompanies(true, true);
-  } finally {
-    clientMarkSentBusy = false;
-    syncClientCompanySelection();
+  if(clientFormPending().length>=100){
+    showToast('保存待ちが100件に達しました。書き込み完了後に続けてください。');
+    return;
   }
+  const context=clientMailCompletionContext();
+  const entry={row:Number(current.row),company:String(current.name),
+    region:context.region,active_id:context.active_id,
+    status:'queued',createdAt:Date.now(),error:''};
+  clientFormPending().push(entry);
+  if(!clientFormSavePending()){
+    clientFormQueue.pop();
+    return;
+  }
+  // This is deliberately synchronous: the next preloaded company becomes
+  // selectable before any Google Sheets or D1 network request completes.
+  syncClientCompanySelection();
+  void clientFormDrainPending();
 }
 
 async function copyClientFieldText(value, label) {
@@ -9776,6 +9879,15 @@ function wireActions() {
   });
   document.getElementById("clientMarkSent").addEventListener("click", markClientCompanySent);
   document.getElementById("clientSkipCompany").addEventListener("click", skipClientCompany);
+  document.getElementById("clientFormRetryPending").addEventListener("click",clientFormRetryPending);
+  window.addEventListener('beforeunload',event=>{
+    if(!clientFormPending().length)return;
+    event.preventDefault();
+    event.returnValue='';
+  });
+  window.addEventListener('focus',()=>{
+    if(clientFormPending().some(x=>x.status==='queued'))void clientFormDrainPending();
+  });
 
   document.querySelector('[data-action="start-task"]').addEventListener("click", startSelectedTask);
   // 未完了一覧のクリックでは作業を開始せず、まず詳細のみを表示する。
@@ -11069,6 +11181,11 @@ function updateFinishButtonState() {
 }
 
 function logoutAfterReport() {
+  if(clientFormPending().length){
+    showToast('フォームの保存が完了していません。未保存の行を確認してください。');
+    showScreen('client-send');
+    return;
+  }
   stopScreenShare();
   leaveScreenViewer();
 
@@ -11087,6 +11204,11 @@ function logoutAfterReport() {
 }
 
 async function finishTask() {
+  if(clientFormPending().length){
+    showToast('お問い合わせフォームの保存待ちがあります。全件の保存完了後にタスク終了してください。');
+    showScreen('client-send');
+    return;
+  }
   const startedAt = getActiveStartedAt();
   const activeTaskId = getActiveTaskId();
   const snapshot = reportInputSnapshot();
@@ -20608,6 +20730,17 @@ html.portal-mobile .screen-department-materials.is-cons-v146 > #consV146Material
 html.portal-mobile .screen-department-materials.is-cons-v146 > [data-common-back]{
   left:20px!important;top:1055px!important;width:172px!important;height:70px!important;
   font-size:34px!important;line-height:1.2!important;border-radius:6px!important;
+}
+
+.screen-client-send #clientFormRetryPending{
+  position:absolute;top:262px;left:598px;width:160px;height:27px;
+  z-index:6;border:1px solid #b42335;border-radius:5px;
+  padding:3px 5px;background:#fff4f4;color:#9d1328;
+  font-size:14px;line-height:19px;font-weight:700;cursor:pointer;
+}
+.screen-client-send #clientFormRetryPending[hidden]{display:none!important}
+.screen-client-send #clientQueueSummary:has(~ #clientFormRetryPending:not([hidden])){
+  width:550px!important;
 }
 </style>
 </body>
