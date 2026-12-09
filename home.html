@@ -17180,6 +17180,50 @@ window.addEventListener('DOMContentLoaded',()=>{
 const clientMailState={rows:[],row:0,canEdit:false,template:'',name:'',saved:false,dirty:false,verifyStep:0,
   sender:'',sharedVersion:'',settingsReady:false,sendReady:false,signatureReady:false,signaturePrompted:false,sent:null,preview:null,busy:false,draftReady:false,addressSearchId:0,companyWebsite:'',companyContactUrl:''};
 const clientMailRecipients=new Map(); // page-memory only; never store raw recipient in localStorage/D1 drafts
+const clientMailDraftCache=new Map();
+const clientMailQueueCache={owner:'',data:null,expires:0,promise:null};
+let clientMailDraftCacheOwner='';
+function clientMailEnsureCacheOwner(){
+ const owner=String(state.user?.email||'').toLowerCase();
+ if(clientMailDraftCacheOwner!==owner){clientMailDraftCacheOwner=owner;clientMailDraftCache.clear();}
+ if(clientMailQueueCache.owner!==owner){Object.assign(clientMailQueueCache,{owner,data:null,expires:0,promise:null});}
+}
+function clientMailResetDraftCache(){clientMailEnsureCacheOwner();clientMailDraftCache.clear();}
+function clientMailInvalidateQueue(){clientMailEnsureCacheOwner();clientMailQueueCache.data=null;clientMailQueueCache.expires=0;}
+function clientMailWarmQueue(){
+ clientMailEnsureCacheOwner();
+ if(clientMailQueueCache.data&&Date.now()<clientMailQueueCache.expires)return Promise.resolve(clientMailQueueCache.data);
+ if(clientMailQueueCache.promise)return clientMailQueueCache.promise;
+ const owner=clientMailQueueCache.owner;
+ const promise=portalFetch('/api/client/mail/companies').then(data=>{
+  if(!Array.isArray(data.companies))throw Error('企業一覧の取得結果が不正です。');
+  if(clientMailQueueCache.owner===owner){clientMailQueueCache.data=data;clientMailQueueCache.expires=Date.now()+45000;}
+  return data;
+ });
+ clientMailQueueCache.promise=promise;
+ void promise.finally(()=>{if(clientMailQueueCache.owner===owner&&clientMailQueueCache.promise===promise)clientMailQueueCache.promise=null;}).catch(()=>{});
+ return promise;
+}
+function clientMailFetchDraft(row){
+ clientMailEnsureCacheOwner();
+ row=Number(row);
+ const old=clientMailDraftCache.get(row);
+ if(old&&old.expires>Date.now())return old.promise;
+ const owner=clientMailDraftCacheOwner;
+ const promise=portalFetch('/api/client/mail/draft?row='+encodeURIComponent(row));
+ const item={promise,expires:Date.now()+45000};
+ clientMailDraftCache.set(row,item);
+ void promise.then(()=>{
+  if(owner!==clientMailDraftCacheOwner)return;
+  item.expires=Date.now()+45000;
+  if(clientMailDraftCache.size>4){for(const key of clientMailDraftCache.keys())if(key!==row){clientMailDraftCache.delete(key);break;}}
+ }).catch(()=>{if(clientMailDraftCache.get(row)===item)clientMailDraftCache.delete(row)});
+ return promise;
+}
+function clientMailPrefetchNext(row){
+ const next=clientMailNextRecord(clientMailState.rows,row);
+ if(next&&Number(next.row)!==Number(row))void clientMailFetchDraft(next.row).catch(()=>{});
+}
 let clientMailRecipientOwner='';
 function clientMailRecipientKey(row=clientMailState.row,name=clientMailState.name){return JSON.stringify([row,name]);}
 function clientMailRememberRecipient(){if(clientMailState.row)clientMailRecipients.set(clientMailRecipientKey(),{value:clientMailEl('clientMailTo').value,step:clientMailState.verifyStep});}
@@ -17272,7 +17316,7 @@ async function clientMailOpen({afterRow=0,priorCompletion=null}={}){
  const owner=String(state.user?.email||'').toLowerCase();if(owner!==clientMailRecipientOwner){clientMailRecipients.clear();clientMailRecipientOwner=owner;clientMailState.settingsReady=false;clientMailState.sharedVersion='';for(const id of [...clientMailIds,'clientMailSignature'])clientMailEl(id).value='';}
  clientMailStatus('担当者名を照合中…（本人の担当企業、M・N・OすべてFALSE）');
  try{
-  const response=await portalFetch('/api/client/mail/companies');
+  const response=await clientMailWarmQueue();
   if(!Array.isArray(response.companies))throw new Error('企業一覧の取得結果が不正です。');
   clientMailState.rows=response.companies;clientMailState.canEdit=Boolean(response.can_edit);
   const select=clientMailEl('clientMailCompany');
@@ -17324,7 +17368,7 @@ async function clientMailChoose(row){
  clientMailState.busy=true;const requestId=++clientMailState.addressSearchId;
  clientMailRenderButtons();clientMailStatus('メール情報を取得中…');
  try{
-  const data=await portalFetch('/api/client/mail/draft?row='+encodeURIComponent(row));
+  const data=await clientMailFetchDraft(row);
   if(requestId!==clientMailState.addressSearchId||row!==clientMailState.row)return;
   clientMailState.name=data.company.name;clientMailState.canEdit=Boolean(data.can_edit);
   clientMailState.companyWebsite=data.company.website||'';clientMailState.companyContactUrl=data.company.contact_url||'';
@@ -17356,6 +17400,7 @@ async function clientMailChoose(row){
   else clientMailStatus(clientMailState.verifyStep===2?'宛先確認済みです。「確認」から送信前プレビューへ進めます。':clientMailState.verifyStep===1?'企業公式サイトで宛先を照合し、「確認した」を押してください。':
     '「メールを検索」は保存前でも押せます。宛先欄は保存せず、送信ごとに入力してください。');
   if(!clientMailState.sent)void clientMailAutoRecipient(row,requestId);
+   clientMailPrefetchNext(row);
   if(!clientMailState.signatureReady&&!clientMailState.signaturePrompted&&!clientMailState.sent){clientMailState.signaturePrompted=true;void clientMailOpenSignature();}
  }catch(e){clientMailStatus(e.message||'下書きを開けませんでした。検索は利用できます。');}
  finally{if(requestId===clientMailState.addressSearchId){clientMailState.busy=false;clientMailRenderButtons();}}
@@ -17423,7 +17468,7 @@ async function clientMailRefreshShared(){
   if(state.currentScreen!=='client-mail'||clientMailState.busy||clientMailState.dirty||clientMailEl('clientMailTemplateDialog').open||row!==clientMailState.row||owner!==String(state.user?.email||'').toLowerCase())return;
   const settings=data;
   if(settings.updated_at!==clientMailState.sharedVersion||Boolean(settings.can_edit)!==clientMailState.canEdit){
-    clientMailApplyShared(settings);clientMailStatus('共通メール設定が更新されました。宛先確認は維持されています。');clientMailRenderButtons();
+    clientMailResetDraftCache();clientMailApplyShared(settings);clientMailStatus('共通メール設定が更新されました。宛先確認は維持されています。');clientMailRenderButtons();
   }
  }catch(e){console.warn('shared mail settings refresh',e);}
 }
@@ -17433,7 +17478,8 @@ async function clientMailSave(){
  try{
   const result=await portalFetch('/api/client/mail/settings',{method:'POST',body:{updated_at:clientMailState.sharedVersion,
     bcc:clientMailEl('clientMailBcc').value,subject:clientMailEl('clientMailSubject').value,body_template:clientMailState.template}});
-  clientMailApplyShared(result);clientMailRememberRecipient();
+  clientMailResetDraftCache();clientMailInvalidateQueue();
+   clientMailApplyShared(result);clientMailRememberRecipient();
   clientMailStatus('共通設定を保存しました。全員の企業メールに反映されます。宛先確認は維持されます。');return true;
  }catch(e){clientMailStatus(e.message||'保存に失敗しました。');return false;}
  finally{clientMailState.busy=false;clientMailRenderButtons();}
@@ -17565,7 +17611,8 @@ async function clientMailSaveSignature(event){
   const data=await portalFetch('/api/client/mail/signature-profile',{method:'POST',body});
   if(!data.ready)throw new Error('名簿の氏名などを確認してください。');
   inquiryProfile=data.profile;renderInquiryIdentity();
-  clientMailState.signatureReady=true;clientMailState.preview=null;clientMailEl('clientMailSignature').value=data.signature;
+  clientMailResetDraftCache();
+   clientMailState.signatureReady=true;clientMailState.preview=null;clientMailEl('clientMailSignature').value=data.signature;
   // Do not overwrite existing body edits; fill only the initial university placeholder.
   clientMailState.university=data.profile.university||'';clientMailRenderDisplayedBody();
   dlg.close();clientMailStatus('本人の署名を保存しました。今後のメールに自動で付与されます。');clientMailRenderButtons();
@@ -17612,7 +17659,8 @@ window.addEventListener('DOMContentLoaded',()=>{
 const clientMailOriginalShowScreen=showScreen;
 showScreen=function(name,...args){
  const old=state.currentScreen,answer=clientMailOriginalShowScreen(name,...args);
- if(name==='client-mail'&&old!==name&&old!=='client-mail-preview')void clientMailOpen();
+ if(name==='client'&&old!==name)void clientMailWarmQueue().catch(()=>{});
+  if(name==='client-mail'&&old!==name&&old!=='client-mail-preview')void clientMailOpen();
  return answer;
 };
 const marketingState={type:'all',search:'',posts:[],offset:0,hasMore:false,detailId:null,uploadsEnabled:false,loading:false,mediaUrls:new Map(),loadSerial:0};
