@@ -17562,15 +17562,31 @@ async function clientMailSend(){
  clientMailState.busy=true;clientMailEl('clientMailPreviewSend').disabled=true;
  try{
   // Explicitly pass the already-previewed address: it is not persisted in draft records.
-  const result=await portalFetch('/api/client/mail/send',{method:'POST',body:{row:data.row,recipient:data.recipient,preview_digest:data.preview_digest,...clientMailCompletionContext()}});
+  const result=await portalFetch('/api/client/mail/send',{method:'POST',body:{row:data.row,recipient:data.recipient,preview_digest:data.preview_digest,...clientMailCompletionContext(),fast:true}});
   if(result.sent!==true)throw new Error('送信結果を確認できません。送信済みを確認するまで再送しないでください。');
   ++clientMailState.addressSearchId;
   clientMailRecipients.delete(clientMailRecipientKey(data.row,data.company));
   clientMailState.verifyStep=0;clientMailState.preview=null;clientMailEl('clientMailTo').value='';
   showScreen('client-mail');clientMailState.sent={status:result.sheet_marked?'sent_marked':'sent_unmarked'};
   clientMailStatus(result.warning||(result.sheet_marked?'Gmail送信成功。O列をTRUEにしました。':'送信済み、O列を再同期してください。'));
-  if(result.sheet_marked){await clientMailApplyCompletion(result.completion);clientMailState.busy=false;await clientMailOpen({afterRow:data.row,priorCompletion:result.completion});showToast('Gmail送信成功。O列をTRUEにしました。'+(result.completion?.confirmed?.length?' タスク完了。':''));}
-  else showToast('メールは送信済みです。O列の再同期が必要です。');
+  if(result.sheet_marked){
+   clientMailDraftCache.delete(Number(data.row));
+   clientMailInvalidateQueue();
+   if(result.completion)void clientMailApplyCompletion(result.completion).catch(error=>console.warn('Mail completion follow-up',error));
+   clientMailState.rows=clientMailState.rows.filter(item=>Number(item.row)!==Number(data.row));
+   const select=clientMailEl('clientMailCompany');
+   select.innerHTML='<option value="">会社を選択してください</option>'+
+     clientMailState.rows.map(item=>`<option value="${item.row}">${escapeHtml(item.name)}（${item.row}行）</option>`).join('');
+   const next=clientMailNextRecord(clientMailState.rows,data.row);
+   if(next){
+    select.value=String(next.row);
+    queueMicrotask(()=>void clientMailChoose(next.row));
+    showToast('Gmail送信・O列更新完了。次の企業へ進みます。');
+   }else{
+    queueMicrotask(()=>void clientMailOpen({afterRow:data.row,priorCompletion:result.completion}));
+    showToast('Gmail送信・O列更新完了。残りの企業を確認します。');
+   }
+  }else showToast('メールは送信済みです。O列の再同期が必要です。再送しないでください。');
  }catch(e){showScreen('client-mail');clientMailStatus(e.message);showToast(e.message);if(/確認後に変更/.test(e.message||'')){clientMailState.busy=false;await clientMailRefreshShared();}}
  finally{clientMailState.busy=false;clientMailRenderButtons();}
 }
