@@ -17542,7 +17542,7 @@ async function clientMailConfirm(){
  clientMailState.busy=true;clientMailRenderButtons();
  try{
   const recipient=clientMailEl('clientMailTo').value.trim();
-  const data=await portalFetch('/api/client/mail/preview',{method:'POST',body:{row:clientMailState.row,recipient}});
+  const data=await portalFetch('/api/client/mail/preview',{method:'POST',timeoutMs:30000,body:{row:clientMailState.row,recipient}});
   clientMailState.preview=data;
   clientMailEl('clientMailPreviewHead').innerHTML=[['宛先',data.recipient],['Cc',data.cc||'なし'],['Bcc',data.bcc||'なし'],['件名',data.subject],['差出人',data.sender]]
     .map(([label,value])=>`<div><b>${escapeHtml(label)}</b>${escapeHtml(value)}</div>`).join('');
@@ -17562,7 +17562,7 @@ async function clientMailSend(){
  clientMailState.busy=true;clientMailEl('clientMailPreviewSend').disabled=true;
  try{
   // Explicitly pass the already-previewed address: it is not persisted in draft records.
-  const result=await portalFetch('/api/client/mail/send',{method:'POST',body:{row:data.row,recipient:data.recipient,preview_digest:data.preview_digest,...clientMailCompletionContext(),fast:true}});
+  const result=await portalFetch('/api/client/mail/send',{method:'POST',timeoutMs:60000,body:{row:data.row,recipient:data.recipient,preview_digest:data.preview_digest,...clientMailCompletionContext(),fast:true}});
   if(result.sent!==true)throw new Error('送信結果を確認できません。送信済みを確認するまで再送しないでください。');
   ++clientMailState.addressSearchId;
   clientMailRecipients.delete(clientMailRecipientKey(data.row,data.company));
