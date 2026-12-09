@@ -7912,10 +7912,10 @@ line-height: 1.5 !important;
           </nav>
           <div class="client-panel">
             <div class="client-sheet-toolbar"><h2>獲得企業一覧</h2><span id="clientWonRegion" class="client-region-pill">地域</span><input id="clientWonSearch" type="search" placeholder="企業名で検索" aria-label="獲得企業を検索"><button type="button" id="clientWonRefresh">更新</button></div>
-            <p class="client-sheet-note" id="clientWonNote">受注企業の情報を読み込んでいます…</p>
+            <p class="client-sheet-note" id="clientWonNote">F列が契約の企業情報を読み込んでいます…</p>
             <div class="client-sheet-table-scroll"><table class="client-sheet-table" aria-label="受注企業の表"><colgroup><col style="width:19%"><col style="width:17%"><col style="width:16%"><col style="width:16%"><col style="width:12%"><col style="width:12%"><col style="width:8%"></colgroup><thead><tr><th>企業名</th><th>事業内容</th><th>求める人材像</th><th>その他条件</th><th>希望人数</th><th>活動頻度</th><th>操作</th></tr></thead><tbody id="clientWonBody"><tr><td colspan="7">読み込み中…</td></tr></tbody></table></div>
             <div class="client-sheet-editor" id="clientWonEditor" hidden>
-              <h3 id="clientWonEditorTitle">受注企業の情報を編集</h3><p id="clientWonEditorHelp">編集した企業情報をスプレッドシートに保存します。</p>
+              <h3 id="clientWonEditorTitle">契約企業の情報を編集</h3><p id="clientWonEditorHelp">編集した企業情報をスプレッドシートに保存します。</p>
               <div class="client-sheet-editor-grid">
                 <label>事業内容<textarea id="clientWonM" maxlength="4000" rows="3"></textarea></label>
                 <label>求める人材像<textarea id="clientWonN" maxlength="4000" rows="3"></textarea></label>
@@ -7937,7 +7937,7 @@ line-height: 1.5 !important;
           </nav>
           <div class="client-panel">
             <div class="client-sheet-toolbar"><h2>商談予定企業</h2><span id="clientDealsRegion" class="client-region-pill">地域</span><button type="button" id="clientDealsRefresh">更新</button></div>
-            <p class="client-sheet-note" id="clientDealsNote">商談企業の情報を読み込んでいます…</p>
+            <p class="client-sheet-note" id="clientDealsNote">企業管理シートに掲載されたすべての企業を読み込んでいます…</p>
             <div class="client-sheet-table-scroll"><table class="client-sheet-table" aria-label="商談予定企業の表" style="min-width:100%"><colgroup><col style="width:38%"><col style="width:18%"><col style="width:44%"></colgroup><thead><tr><th>企業名</th><th>ヨミ</th><th>営業日・予定</th></tr></thead><tbody id="clientDealsBody"><tr><td colspan="3">読み込み中…</td></tr></tbody></table></div>
           </div>
         </section>
@@ -16458,8 +16458,8 @@ function renderClientBusiness(type){
   const selected=state.clientBusiness[type]||[];
   const search=isWon?document.getElementById('clientWonSearch').value.trim().toLowerCase():'';
   const rows=selected.filter(x=>!search||String(x.name).toLowerCase().includes(search));
-  document.getElementById(isWon?'clientWonRegion':'clientDealsRegion').textContent=isWon?'全支部（B列）':clientBusinessRegionLabel();
-  document.getElementById(isWon?'clientWonNote':'clientDealsNote').textContent=isWon?`B列の企業：${rows.length}件（営業フェーズに関係なく表示。受注済み・自支部担当の企業のみ編集可能）`:`${clientBusinessRegionLabel()}の商談予定企業：${rows.length}件`;
+  document.getElementById(isWon?'clientWonRegion':'clientDealsRegion').textContent=isWon?'全支部（契約）':'全支部（全企業）';
+  document.getElementById(isWon?'clientWonNote':'clientDealsNote').textContent=isWon?`F列が契約の企業：${rows.length}件（自支部の担当企業のみ編集可能）`:`03Bシートの掲載企業：${rows.length}件（営業フェーズに関係なく全件表示）`;
   const body=document.getElementById(isWon?'clientWonBody':'clientDealsBody');
   if(!rows.length){body.innerHTML=`<tr><td colspan="${isWon?7:3}">該当する企業はありません。</td></tr>`;return;}
   if(isWon){
@@ -16475,7 +16475,7 @@ function openClientBusinessEditor(row){
   const x=state.clientBusiness.won.find(x=>x.row===row);
   if(!x?.can_edit)return showToast('この企業の編集権限がありません');
   state.clientBusiness.editing={...x,details:[...x.details]};
-  document.getElementById('clientWonEditorTitle').textContent=x.name+' の受注情報を編集';
+  document.getElementById('clientWonEditorTitle').textContent=x.name+' の契約企業情報を編集';
   ['M','N','O','P','Q'].forEach((key,i)=>document.getElementById('clientWon'+key).value=x.details[i]||'');
   document.getElementById('clientWonEditor').hidden=false;
 }
