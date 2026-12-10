@@ -15641,7 +15641,7 @@ function fitCanvas() {
   const virtualHeight = compact ? 900 : 1024;
   const mobile = (window.innerWidth || width) <= 700;
   const mobileHome = mobile && state.currentScreen === "home";
-  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview"].includes(state.currentScreen);
+  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","representative-mission","schedule-plan","schedule-hours"].includes(state.currentScreen);
   const mobileWide = mobile && !mobileHome && !mobileFlow;
   const scale = mobileWide
     ? Math.max(width / virtualWidth, 0.75)
@@ -20615,7 +20615,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   position:static!important;inset:auto!important;width:100%!important;height:auto!important;max-height:none!important;font-size:16px!important;margin:0 0 10px!important;
 }
 #app.portal-phone-flow .client-mail-preview-panel > :is(.client-mail-preview-change,.client-mail-preview-send) {min-height:48px!important}
-#app.portal-phone-flow .mark-figma-stage {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .mark-figma-stage:not([hidden]) {display:flex!important;flex-direction:column!important;gap:12px!important}
 #app.portal-phone-flow .mark-figma-stage > :not(nav):not([hidden]) {position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;height:auto!important;min-width:0!important}
 #app.portal-phone-flow .mark-figma-main:not([hidden]) {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
 #app.portal-phone-flow .mark-figma-main > :not([hidden]) {grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}
@@ -20661,6 +20661,90 @@ document.addEventListener('DOMContentLoaded',()=>{
 @media(min-width:520px){
   #app.portal-phone-flow .screen > nav:not([hidden]),#app.portal-phone-flow .cons-v146-materials-only > nav:not([hidden]) {grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
+</style>
+
+<style>
+#app.portal-phone-flow .screen [hidden]:not([hidden="until-found"]) {display:none!important}
+#app.portal-phone-flow .screen > :is(.client-panel,.staff-status-panel,.hp-request-panel,.screen-share-panel,.v195-mission-white,.schedule-plan-panel,.schedule-hours-panel):not([hidden]) {
+  position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;height:auto!important;max-height:none!important;min-height:0!important;
+  margin:0!important;padding:12px!important;overflow:visible!important;
+}
+#app.portal-phone-flow :is(.screen-client-won,.screen-client-deals) .client-panel {
+  display:flex!important;flex-direction:column!important;gap:12px!important;
+}
+#app.portal-phone-flow .client-panel .client-sheet-toolbar {position:static!important;flex-wrap:wrap!important;gap:8px!important;margin:0!important;font-size:16px!important}
+#app.portal-phone-flow .client-sheet-toolbar h2 {font-size:21px!important}
+#app.portal-phone-flow .client-sheet-toolbar :is(input,select,button) {font-size:16px!important;min-height:44px!important;max-width:100%!important}
+#app.portal-phone-flow .client-sheet-note {font-size:14px!important}
+#app.portal-phone-flow .client-sheet-table-scroll {width:100%!important;max-width:100%!important;overflow:auto!important;height:auto!important;max-height:65dvh!important}
+#app.portal-phone-flow .client-sheet-table {font-size:15px!important;min-width:850px!important}
+#app.portal-phone-flow .screen-client-deals .client-sheet-table {min-width:440px!important}
+#app.portal-phone-flow .client-sheet-editor:not([hidden]) {position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;max-height:none!important}
+#app.portal-phone-flow .client-sheet-editor-grid {grid-template-columns:minmax(0,1fr)!important}
+#app.portal-phone-flow .client-sheet-editor-grid :is(input,textarea) {width:100%!important;font-size:16px!important}
+#app.portal-phone-flow .staff-status-panel {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .staff-status-panel :is(.staff-status-person-column,.staff-status-content,.staff-status-heading,.staff-status-stat-grid) {
+  position:static!important;inset:auto!important;width:100%!important;height:auto!important;
+  min-width:0!important;max-width:100%!important;gap:8px!important;
+}
+#app.portal-phone-flow .staff-status-person-column {grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto!important;max-height:220px!important;overflow:auto!important}
+#app.portal-phone-flow .staff-status-person-column button {width:100%!important;min-width:0!important;height:44px!important;min-height:44px!important;font-size:16px!important}
+#app.portal-phone-flow .staff-status-heading h2 {width:100%!important;height:44px!important;font-size:20px!important}
+#app.portal-phone-flow .staff-status-stat-grid {grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-rows:auto!important}
+#app.portal-phone-flow .staff-status-stat-card {width:100%!important;height:auto!important;min-height:175px!important;padding:8px!important}
+#app.portal-phone-flow .staff-status-card-header {display:flex!important;align-items:center!important;justify-content:space-between!important;height:auto!important;gap:4px!important;flex-wrap:wrap!important}
+#app.portal-phone-flow .staff-status-card-header :is(h3,.staff-status-date-control) {position:relative!important;inset:auto!important;font-size:17px!important;width:auto!important;height:36px!important;line-height:36px!important}
+#app.portal-phone-flow .staff-status-card-header .staff-status-date-control > span {font-size:14px!important}
+#app.portal-phone-flow .staff-status-stat-card :is(dl,dt,dd) {font-size:17px!important;max-width:100%!important}
+#app.portal-phone-flow .hp-request-panel {gap:12px!important}
+#app.portal-phone-flow .hp-request-panel h2 {font-size:25px!important}
+#app.portal-phone-flow .hp-request-panel :is(p,label,textarea,button) {font-size:16px!important}
+#app.portal-phone-flow .hp-request-panel textarea {min-height:210px!important;width:100%!important}
+#app.portal-phone-flow .hp-request-actions button {width:100%!important;min-height:48px!important;height:auto!important}
+#app.portal-phone-flow .screen-share-panel .portal-screen-title-row {flex-wrap:wrap!important}
+#app.portal-phone-flow .screen-share-panel .portal-screen-title-row h1 {font-size:25px!important}
+#app.portal-phone-flow .screen-share-grid {grid-template-columns:minmax(0,1fr)!important;height:auto!important;gap:12px!important}
+#app.portal-phone-flow .screen-share-grid > section {min-width:0!important;max-width:100%!important;height:auto!important}
+#app.portal-phone-flow .screen-share-grid :is(video,canvas) {max-width:100%!important}
+#app.portal-phone-flow .share-button-row {flex-wrap:wrap!important}
+#app.portal-phone-flow .v195-mission-white {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .v195-mission-white :is(.v195-mission-people,.v195-mission-main,.v195-score-details,.v195-mission-status) {
+  position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;
+}
+#app.portal-phone-flow .v195-mission-people {grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto!important;gap:8px!important;max-height:220px!important;overflow:auto!important}
+#app.portal-phone-flow .v195-mission-people button {height:44px!important;font-size:16px!important}
+#app.portal-phone-flow .v195-score-summary {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+#app.portal-phone-flow .v195-metric {grid-template-rows:minmax(40px,auto) 48px!important}
+#app.portal-phone-flow .v195-metric strong {font-size:15px!important}
+#app.portal-phone-flow .v195-metric span {font-size:25px!important}
+#app.portal-phone-flow .v195-score-details {margin-top:12px!important;max-height:65dvh!important;overflow:auto!important}
+#app.portal-phone-flow .v195-score-details p {font-size:16px!important}
+#app.portal-phone-flow .v195-score-details .v195-detail-table {font-size:15px!important}
+#app.portal-phone-flow .schedule-plan-panel,#app.portal-phone-flow .schedule-hours-panel {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow :is(.schedule-plan-panel,.schedule-hours-panel) > :not([hidden]) {
+  position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  height:auto!important;max-height:none!important;margin:0!important;
+}
+#app.portal-phone-flow .schedule-plan-panel :is(.selected-availability-label,.sp-task-caption,.manual-plan-date-row) {font-size:17px!important}
+#app.portal-phone-flow .sp-time-row {display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:6px!important;font-size:16px!important}
+#app.portal-phone-flow .sp-time-caption {flex-basis:100%!important;font-size:17px!important}
+#app.portal-phone-flow .sp-time-row :is(.sp-time-unit,.sp-duration-unit) {display:inline-flex!important;align-items:center!important;font-size:16px!important;gap:2px!important}
+#app.portal-phone-flow .sp-time-row input {width:44px!important;height:42px!important;font-size:18px!important}
+#app.portal-phone-flow .sp-duration-display {display:flex!important;flex-wrap:wrap!important;gap:4px!important;font-size:16px!important}
+#app.portal-phone-flow .schedule-task-choice-grid {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;gap:8px!important}
+#app.portal-phone-flow .schedule-task-choice-grid button {width:100%!important;min-width:0!important;height:auto!important;min-height:48px!important;font-size:16px!important;white-space:normal!important}
+#app.portal-phone-flow .schedule-plan-panel :is(.sp-other-input,.sp-rp-button,.schedule-register-button) {min-height:48px!important;font-size:17px!important}
+#app.portal-phone-flow .wh-page-head,#app.portal-phone-flow .wh-footer {display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+#app.portal-phone-flow .wh-page-head h1 {font-size:24px!important}
+#app.portal-phone-flow .wh-page-head p,#app.portal-phone-flow .wh-footer p {font-size:15px!important}
+#app.portal-phone-flow .work-hour-day-list {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+#app.portal-phone-flow .work-hour-day-list > * {width:100%!important;min-width:0!important;max-width:100%!important}
+#app.portal-phone-flow .work-hour-editor {padding:12px!important;overflow:visible!important}
+#app.portal-phone-flow .work-hour-slots {overflow:visible!important;max-height:none!important}
+#app.portal-phone-flow .work-hour-slots > * {flex-wrap:wrap!important;min-width:0!important;max-width:100%!important}
+#app.portal-phone-flow .work-hour-slots input {max-width:100%!important;font-size:16px!important}
+#app.portal-phone-flow .work-hours-save-button {width:100%!important;min-height:48px!important;font-size:17px!important}
 </style>
 </body>
 </html>
