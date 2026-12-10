@@ -20351,11 +20351,14 @@ window.addEventListener('DOMContentLoaded',()=>{
   grid-auto-rows:minmax(42px,auto)!important;
   gap:6px!important;
 }
-#app.portal-phone-home .screen-home .department-grid #hpEditButton {
-  grid-column:1!important;grid-row:4!important;
+#app.portal-phone-home .screen-home .department-grid > :nth-child(-n+6) {
+  order:-2!important;
 }
 #app.portal-phone-home .screen-home .department-grid #homeReviewButton {
-  grid-column:3!important;grid-row:4!important;
+  grid-column:auto!important;grid-row:auto!important;order:-1!important;
+}
+#app.portal-phone-home .screen-home .department-grid #hpEditButton {
+  grid-column:auto!important;grid-row:auto!important;
 }
 #app.portal-phone-home .screen-home .department-grid .blue-menu {
   min-height:42px!important;font-size:clamp(11px,3.2vw,14px)!important;
