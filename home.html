@@ -20246,6 +20246,15 @@ window.addEventListener('DOMContentLoaded',()=>{
   align-self:center!important;width:72px!important;min-width:72px!important;height:30px!important;
   box-sizing:border-box!important;padding:0!important;font:600 17px/30px Inter,'Noto Sans JP',sans-serif!important;
 }
+#app.portal-phone-home .screen-home #homeRegionCurrent.is-read-only {
+  flex-direction:column!important;justify-content:center!important;
+  gap:0!important;font-size:15px!important;line-height:16px!important;
+}
+#app.portal-phone-home .screen-home #homeRegionCurrent.is-read-only::after {
+  position:static!important;inset:auto!important;width:auto!important;
+  display:block;flex:none;color:#fff!important;
+  font:700 9px/10px 'Noto Sans JP',sans-serif!important;white-space:nowrap;
+}
 #app.portal-phone-home .screen-home .home-summary {
   grid-column:1/-1!important;grid-row:2!important;
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
