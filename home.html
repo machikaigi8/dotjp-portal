@@ -10248,18 +10248,18 @@ function installCommonBackButtons() {
 
 let portalPendingHomeRegion=null;
 let portalHomeRoutesReady=false;
-const portalHomeRegionSlugs=Object.freeze({kanto:'tokyo',miyagi:'miyagi',hiroshima:'hiroshima',kumamoto:'kumamoto'});
+const portalHomeRegionSlugs=Object.freeze({kanto:'kanto',miyagi:'miyagi',hiroshima:'hiroshima',kumamoto:'kumamoto'});
 function portalHomeRegionIsLocal(region){
   return Object.hasOwn(portalHomeRegionSlugs,region);
 }
 function portalRegionFromHomeHash(hash){
   const value=String(hash||'').replace(/^#/,'');
   if(value==='home-kansai')return 'kansai';
-  if(value==='home-kanto')return 'kanto';
+  if(value==='home-tokyo')return 'kanto';
   return Object.keys(portalHomeRegionSlugs).find(key=>value==='home-'+portalHomeRegionSlugs[key])||null;
 }
 function portalScreenHash(name){
-  return name==='home'?'#home-'+(portalHomeRegionSlugs[state.region]||'tokyo'):'#'+name;
+  return name==='home'?'#home-'+(portalHomeRegionSlugs[state.region]||'kanto'):'#'+name;
 }
 function portalWriteHomeHash(push=false){
   const hash=portalScreenHash('home');
