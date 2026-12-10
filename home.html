@@ -9193,6 +9193,8 @@ async function init() {
   document.getElementById('portalSupportDialog')?.addEventListener('keydown',event=>{if(event.key==='Escape')closePortalSupportDialog();});
 
   // Google-only login: the signed token arrives in the fragment, never in the query string.
+  const directHomeRegion=portalRegionFromHomeHash(location.hash);
+  if(directHomeRegion)sessionStorage.setItem('dotjp_pending_home_region',directHomeRegion);
   const incomingHash = new URLSearchParams(location.hash.slice(1));
   const incomingToken = incomingHash.get('login_token');
   if (incomingToken) {
@@ -9241,6 +9243,19 @@ async function init() {
       sessionStorage.removeItem(userSessionKey('active_task_id'));
       sessionStorage.removeItem(userSessionKey('task_started_at'));
       state.selectedTaskId = null;
+    }
+    portalPendingHomeRegion=directHomeRegion||sessionStorage.getItem('dotjp_pending_home_region')||null;
+    sessionStorage.removeItem('dotjp_pending_home_region');
+    portalHomeRoutesReady=true;
+    if(hasActiveTaskSelection()&&portalPendingHomeRegion&&portalPendingHomeRegion!=='kansai'){
+      const target=portalPendingHomeRegion;
+      portalPendingHomeRegion=null;
+      if(target!==state.region&&portalHomeRegionIsLocal(target)){
+        state.region=target;
+        sessionStorage.setItem('dotjp_region',target);
+        updateRegion();
+        void loadHomeBranchLinks(target);
+      }
     }
     window.addEventListener("focus", () => void refreshPortalIdentity());
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshPortalIdentity();});
@@ -9309,7 +9324,7 @@ async function init() {
     const lineResult = new URL(location.href).searchParams.get('line');
     const lineReason = new URL(location.href).searchParams.get('line_reason')||'';
     if(lineResult){
-      history.replaceState(null,'',`${location.pathname}#home`);
+      history.replaceState(null,'',location.pathname+portalScreenHash(state.currentScreen||'home'));
       const reason=lineReason;
       const why={cancelled:'LINEで連携がキャンセルされました。',authorization:'LINEログインチャネルの設定・公開状態を確認してください。',state:'連携の認証情報が一致しません。ポータルから再度操作してください。',expired:'連携操作の有効期限が切れました。もう一度やり直してください。',duplicate:'このLINEアカウントは他の支部員に連携されています。',token:'LINEログインチャネルID・Secret・コールバックURLが正しいか確認してください。',profile:'LINEプロフィールの取得に失敗しました。再度お試しください。',server:'Workersのログを確認してください。'};
       const feedback=lineResult==='connected'?'LINEアカウントを連携しました':'LINE連携が完了しませんでした。'+(why[reason]||'設定を確認してください。');
@@ -9712,38 +9727,7 @@ function wireActions() {
   });
 
   document.querySelectorAll('[data-home-branch]').forEach(element => {
-    element.addEventListener('click', () => {
-      const target=element.dataset.homeBranch;
-      if(target==='kansai'){
-        window.location.assign(KANSAI_EXTERNAL_APP_URL);
-        return;
-      }
-      if(!['kanto','miyagi','hiroshima','kumamoto'].includes(target)||target===state.region)return;
-      state.region=target;
-      sessionStorage.setItem('dotjp_region',target);
-      updateRegion();
-      state.remoteTasks=[];
-      state.remoteTasksError='';
-      state.calendar.reviewPlans=[];
-      state.personalWorkSessions=null;
-      state.clientBusiness={won:[],deals:[],region:'',loadingSeq:0,editing:null};
-      refreshTaskUi();
-      void refreshRemoteTasks().then(refreshTaskUi).catch(error=>showToast(error.message));
-      void loadPersonalWorkSessions();
-      if(state.currentScreen==='schedule-review')void loadScheduleReview();
-      if(state.currentScreen==='schedule-candidates')void rpWeekLoad();
-      if(state.currentScreen==='representative-dashboard')void rpConfigLoad();
-      if(state.currentScreen==='meeting-attendance')void loadMeetings();
-      if(state.currentScreen==='department-hr')setupMeetingManager();
-      if(state.currentScreen==='client-staff-status')void loadClientStaffStatus();
-      if(['department-materials','client-materials'].includes(state.currentScreen))void deptMaterialLoad(deptMaterialCurrentDepartment());
-      if(state.currentScreen==='client-won')void loadClientBusiness('won');
-      if(state.currentScreen==='client-deals')void loadClientBusiness('deals');
-      if(state.currentScreen==='hp-edit'&&state.isDeveloper&&
-         document.querySelector('[data-hp-tab="requests"]')?.classList.contains('is-active'))void loadHpRequests();
-      void loadHomeBranchLinks(target);
-      if(target!==state.preferredRegion)showToast('他支部を閲覧中です。編集・登録・送信はできません。');
-    });
+    element.addEventListener('click',()=>switchPortalHomeRegion(element.dataset.homeBranch,true));
   });
 
   document.querySelectorAll("[data-placeholder]").forEach((element) => {
@@ -10093,6 +10077,12 @@ function showScreen(name, updateHash = true, recordHistory = true) {
       history.replaceState(null, '', `${location.pathname}${location.search}#task-start`);
     }
   }
+  if(name==='home'&&portalPendingHomeRegion){
+    const target=portalPendingHomeRegion;
+    portalPendingHomeRegion=null;
+    switchPortalHomeRegion(target,false);
+    if(target==='kansai')return;
+  }
   if (name === "client-line" && !(state.isDeveloper || state.isRepresentative)) {
     showToast("LINE通知の編集は代表・デベロッパーのみ可能です");
     name = "client";
@@ -10219,7 +10209,8 @@ if (name === "post-confirm") {
     stopRoomRefreshLoop();
   }
 
-  if (updateHash) history.pushState(null, "", `#${name}`);
+  if(name==='home')portalWriteHomeHash(updateHash);
+  else if (updateHash) history.pushState(null, "", portalScreenHash(name));
 }
 
 
@@ -10255,13 +10246,70 @@ function installCommonBackButtons() {
   });
 }
 
+let portalPendingHomeRegion=null;
+let portalHomeRoutesReady=false;
+const portalHomeRegionSlugs=Object.freeze({kanto:'tokyo',miyagi:'miyagi',hiroshima:'hiroshima',kumamoto:'kumamoto'});
+function portalHomeRegionIsLocal(region){
+  return Object.hasOwn(portalHomeRegionSlugs,region);
+}
+function portalRegionFromHomeHash(hash){
+  const value=String(hash||'').replace(/^#/,'');
+  if(value==='home-kansai')return 'kansai';
+  if(value==='home-kanto')return 'kanto';
+  return Object.keys(portalHomeRegionSlugs).find(key=>value==='home-'+portalHomeRegionSlugs[key])||null;
+}
+function portalScreenHash(name){
+  return name==='home'?'#home-'+(portalHomeRegionSlugs[state.region]||'tokyo'):'#'+name;
+}
+function portalWriteHomeHash(push=false){
+  const hash=portalScreenHash('home');
+  if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',hash);
+}
+function switchPortalHomeRegion(target,updateHash=false){
+  if(target==='kansai'){
+    window.location.assign(KANSAI_EXTERNAL_APP_URL);
+    return;
+  }
+  if(!['kanto','miyagi','hiroshima','kumamoto'].includes(target)||target===state.region)return;
+  state.region=target;
+  sessionStorage.setItem('dotjp_region',target);
+  updateRegion();
+  if(updateHash&&state.currentScreen==='home')portalWriteHomeHash(true);
+  state.remoteTasks=[];
+  state.remoteTasksError='';
+  state.calendar.reviewPlans=[];
+  state.personalWorkSessions=null;
+  state.clientBusiness={won:[],deals:[],region:'',loadingSeq:0,editing:null};
+  refreshTaskUi();
+  void refreshRemoteTasks().then(refreshTaskUi).catch(error=>showToast(error.message));
+  void loadPersonalWorkSessions();
+  if(state.currentScreen==='schedule-review')void loadScheduleReview();
+  if(state.currentScreen==='schedule-candidates')void rpWeekLoad();
+  if(state.currentScreen==='representative-dashboard')void rpConfigLoad();
+  if(state.currentScreen==='meeting-attendance')void loadMeetings();
+  if(state.currentScreen==='department-hr')setupMeetingManager();
+  if(state.currentScreen==='client-staff-status')void loadClientStaffStatus();
+  if(['department-materials','client-materials'].includes(state.currentScreen))void deptMaterialLoad(deptMaterialCurrentDepartment());
+  if(state.currentScreen==='client-won')void loadClientBusiness('won');
+  if(state.currentScreen==='client-deals')void loadClientBusiness('deals');
+  if(state.currentScreen==='hp-edit'&&state.isDeveloper&&
+     document.querySelector('[data-hp-tab="requests"]')?.classList.contains('is-active'))void loadHpRequests();
+  void loadHomeBranchLinks(target);
+  if(target!==state.preferredRegion)showToast('他支部を閲覧中です。編集・登録・送信はできません。');
+
+}
 function routeFromHash() {
-  const name = normalizeHash(location.hash);
-  if (name) showScreen(name, false);
+  if(!portalHomeRoutesReady)return;
+  const target=portalRegionFromHomeHash(location.hash);
+  const name=normalizeHash(location.hash);
+  if(target)portalPendingHomeRegion=target;
+  else portalPendingHomeRegion=null;
+  if(name)showScreen(name,false);
 }
 
 function normalizeHash(hash) {
   const value = String(hash || "").replace(/^#/, "");
+  if(portalRegionFromHomeHash(hash))return 'home';
   return screenNames.has(value) ? value : "";
 }
 
@@ -12657,7 +12705,9 @@ async function portalFetch(path, options = {}) {
   const region=['kanto','miyagi','kansai','hiroshima','kumamoto'].includes(state.region)?state.region:'kanto';
   const sharedMarketing=path.startsWith('/api/marketing/') ||
     (path.startsWith('/api/department-materials')&&deptMaterialCurrentDepartment()==='mark');
-  if(!isGet&&!sharedMarketing&&path!=='/api/me/initial-region'&&
+  const developerRosterWrite=Boolean(state.isDeveloper&&!state.supportMode&&
+    (path==='/api/roster/save'||path==='/api/roster/delete'));
+  if(!isGet&&!sharedMarketing&&!developerRosterWrite&&path!=='/api/me/initial-region'&&
      state.preferredRegion&&region!==state.preferredRegion)
     throw new Error('他支部の情報は閲覧専用です。所属支部に戻してください。');
   const key=isGet?`${token}|${supportToken}|${region}|${path}`:null;
