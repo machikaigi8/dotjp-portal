@@ -13352,7 +13352,7 @@ function renderFigmaRoster() {
           Number(item.is_representative) === 1 ? '代表' : '',
           Number(item.is_developer) === 1 ? '開発' : ''
         ].filter(Boolean).join('・'))}</span>
-        <button type="button" class="figma-hp-roster-change" data-figma-roster-change="${Number(item.id)}" ${group!=='未振り分け'&&({宮城:'miyagi',関東:'kanto',関西:'kansai',広島:'hiroshima',熊本:'kumamoto'})[group]!==state.preferredRegion?'disabled title="他支部は閲覧専用"':''} aria-label="${escapeHtml(item.name)}の名簿を変更">[変更]</button>
+        <button type="button" class="figma-hp-roster-change" data-figma-roster-change="${Number(item.id)}" ${!state.isDeveloper&&group!=='未振り分け'&&({宮城:'miyagi',関東:'kanto',関西:'kansai',広島:'hiroshima',熊本:'kumamoto'})[group]!==state.preferredRegion?'disabled title="他支部は閲覧専用"':''} aria-label="${escapeHtml(item.name)}の名簿を変更">[変更]</button>
       </div>`).join('');
   }
   document.querySelectorAll('[data-figma-roster-change]').forEach(button => {
