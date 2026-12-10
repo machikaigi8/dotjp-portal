@@ -18355,7 +18355,9 @@ function hrBoatRender(){
    const boat=hrBoatNode('div','hr-boat-vessel'+(team.sunk?' is-sunk':''));
    boat.style.setProperty('--boat-progress',progress);
    boat.style.setProperty('--boat-accent',['#5375b2','#cb7c32','#8660ac','#397b78','#b55a65'][i%5]);
-   boat.innerHTML=hrBoatSvg;
+   const surface=hrBoatNode('div','hr-boat-surface');
+   surface.innerHTML=hrBoatSvg;
+   boat.appendChild(surface);
    boat.setAttribute('title',`${team.name} ${hrBoatRoundScore(team.points)}pt｜クリックで船員別スコアを見る`);
    boat.setAttribute('role','button');boat.setAttribute('tabindex','0');
    boat.setAttribute('aria-label',`${team.name}の船員別スコアを開く`);
@@ -18763,8 +18765,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!vessel||!vessel.isConnected)return;
     const count=Math.max(0,Math.min(10,Math.round(Number(stage||0)*10)));
     const tilt=Math.min(count,5)*12;
-    const dive=count<=5 ? 0 : (count-5)*8;
-    const opacity=count===10 ? 0 : count>5 ? Math.max(.72,1-(count-5)*.07) : 1;
+    const dive=count<=5 ? 0 : (count-5)*16;
+    const opacity=count===10 ? 0 : 1;
+    vessel.classList.toggle('hr-boat-submerging',count>5);
     vessel.classList.toggle('hr-boat-instant-reset',instant);
     vessel.style.setProperty('--boat-tilt',`${tilt}deg`);
     vessel.style.setProperty('--boat-dive',`${dive}px`);
@@ -18842,6 +18845,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             for(let n=oldTotal+1;n<=newTotal;n++){
               steps.push({stage:n%10===0?1:(n%10)/10,reset:n%10===1&&n>1});
             }
+            if(newTotal%10===0&&target===0)steps.push({stage:0,reset:true});
             const timers=steps.map((step,index)=>setTimeout(()=>{
               if(vessel.isConnected)applyBoatSinkStage(vessel,step.stage,step.reset);
             },200+index*1100));
@@ -20986,6 +20990,46 @@ document.addEventListener('DOMContentLoaded',()=>{
 }
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::before {opacity:var(--boat-wake-opacity,.8)!important}
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::after {content:none!important;display:none!important}
+</style>
+
+<style>
+.screen-hr-boats .hr-boat-vessel .hr-boat-surface {
+  position:absolute;inset:0;overflow:visible;
+  clip-path:inset(-100px -100px var(--boat-water-cut,-100px) -100px);
+  transition:clip-path .85s ease-in-out;
+}
+.screen-hr-boats .hr-boat-vessel.hr-boat-submerging .hr-boat-surface {
+  --boat-water-cut:calc(50% - 26px);
+}
+#app:not(.portal-phone-home):not(.portal-phone-flow):not(.portal-phone-screen) .screen-hr-boats .hr-boat-vessel.hr-boat-submerging::before {
+  bottom:calc(50% - 30px)!important;z-index:3!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel {
+  transform:translateX(-50%)!important;
+  transition:bottom .7s ease!important;
+  opacity:1!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel svg {
+  display:block!important;animation:none!important;overflow:visible!important;
+  transform-origin:24% 78%!important;
+  transform:translateY(calc(var(--boat-dive,0px) * .7)) rotate(var(--boat-tilt,0deg))!important;
+  opacity:var(--boat-opacity,1)!important;
+  transition:transform .85s ease-in-out,opacity .55s ease-in-out!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel.hr-boat-submerging .hr-boat-surface {
+  --boat-water-cut:9px;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::before {
+  transform:none!important;z-index:3!important;
+}
+.screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset .hr-boat-surface,
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset svg {
+  transition:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .screen-hr-boats .hr-boat-vessel .hr-boat-surface,
+  #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel svg {transition:none!important}
+}
 </style>
 </body>
 </html>
