@@ -15641,7 +15641,7 @@ function fitCanvas() {
   const virtualHeight = compact ? 900 : 1024;
   const mobile = (window.innerWidth || width) <= 700;
   const mobileHome = mobile && state.currentScreen === "home";
-  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","representative-mission","schedule-plan","schedule-hours"].includes(state.currentScreen);
+  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
   const mobileWide = mobile && !mobileHome && !mobileFlow;
   const scale = mobileWide
     ? Math.max(width / virtualWidth, 0.75)
@@ -20828,6 +20828,120 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-flow .cons-v146-staff-status:empty {display:none!important}
 #app.portal-phone-flow :is(.screen-cons-staff-status,.screen-client-staff-status) > [data-common-back]:not([hidden]) {
   min-height:40px!important;height:40px!important;font-size:16px!important;line-height:40px!important;
+}
+</style>
+
+<style>
+#app.portal-phone-flow .screen-hr-boats.is-active {
+  padding:10px 10px 18px!important;gap:9px!important;
+}
+#app.portal-phone-flow .screen-hr-boats > .hr-figma-tabs:not([hidden]) {
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(44px,auto)!important;gap:6px!important;
+}
+#app.portal-phone-flow .screen-hr-boats > .hr-figma-tabs > button {
+  min-height:44px!important;font:600 clamp(11px,3.5vw,15px)/1.25 Inter,'Noto Sans JP',sans-serif!important;padding:5px 3px!important;
+}
+#app.portal-phone-flow .screen-hr-boats > .hr-boat-page {
+  position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;
+  display:flex!important;flex-direction:column!important;gap:7px!important;overflow:visible!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-header {
+  display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:6px!important;min-height:0!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-header > div {flex:1 1 100%!important;min-width:0!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-header h1 {font-size:19px!important;line-height:1.3!important;overflow-wrap:anywhere!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-header p {font-size:12px!important;line-height:1.35!important;margin:4px 0 0!important;overflow-wrap:anywhere!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-header #hrBoatRefresh {min-height:36px!important;font-size:13px!important;padding:5px 10px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-status {font-size:12px!important;line-height:1.35!important;margin:0!important;min-height:0!important;overflow-wrap:anywhere!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-main {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;
+  height:auto!important;min-height:0!important;max-height:none!important;gap:12px!important;overflow:visible!important;filter:none!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-water {
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:clamp(340px,57dvh,530px)!important;min-height:0!important;padding:8px 5px 27px!important;
+  display:flex!important;flex-direction:column!important;gap:5px!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-water-head {
+  position:static!important;display:flex!important;justify-content:space-between!important;
+  align-items:center!important;gap:4px!important;height:24px!important;flex:0 0 24px!important;font-size:12px!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-water-head strong {font-size:15px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-water-head > span:first-child {
+  position:absolute!important;left:10px!important;bottom:6px!important;z-index:6!important;font-size:12px!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-lanes {
+  display:grid!important;grid-template-columns:repeat(var(--boat-row-count,4),minmax(0,1fr))!important;
+  grid-template-rows:minmax(0,1fr)!important;grid-auto-flow:column!important;gap:0!important;
+  width:100%!important;height:auto!important;flex:1 1 0!important;min-height:0!important;max-height:none!important;margin:0!important;overflow:hidden!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-lane {
+  position:relative!important;min-width:0!important;min-height:0!important;height:100%!important;
+  border:0!important;border-right:1px solid rgba(225,254,255,.55)!important;border-radius:0!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-lane:last-child {border-right:0!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-lane::before {
+  left:0!important;right:0!important;top:auto!important;bottom:79px!important;
+  border:0!important;border-top:2px dashed rgba(255,255,255,.8)!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-lane::after {
+  left:0!important;right:0!important;top:6px!important;bottom:auto!important;
+  border:0!important;border-top:2px dashed rgba(255,255,255,.55)!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel {
+  position:absolute!important;top:auto!important;left:50%!important;right:auto!important;
+  bottom:calc(80px + var(--boat-progress,0) * (100% - 148px) / 100)!important;
+  width:min(76px,94%)!important;min-width:0!important;max-width:100%!important;height:56px!important;
+  transform:translateX(-50%) translateY(calc(var(--boat-dive,0px) * .5)) rotate(var(--boat-tilt,0deg))!important;
+  transform-origin:24% 78%!important;transition:bottom .7s ease,transform .85s ease-in-out,opacity .85s ease-in-out!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel svg {width:100%!important;height:56px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::before {left:4px!important;right:2px!important;bottom:12px!important;height:5px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::after {left:-3px!important;right:-3px!important;bottom:0!important;height:18px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset {transition:none!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-name {
+  left:2px!important;right:2px!important;top:auto!important;bottom:34px!important;
+  width:auto!important;max-width:none!important;font-size:clamp(10px,3vw,13px)!important;
+  line-height:1.2!important;text-align:center!important;padding:4px 1px!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-sink-counter {
+  left:2px!important;right:2px!important;bottom:2px!important;top:auto!important;max-width:none!important;
+  padding:3px 1px!important;font-size:clamp(9px,2.7vw,11px)!important;line-height:1.2!important;text-align:center!important;overflow-wrap:anywhere!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-island--top {width:66px!important;left:75%!important;top:9%!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-island--mid {width:53px!important;left:30%!important;top:61%!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-side {
+  width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-side-tabs button {font-size:14px!important;min-height:44px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-standings:not([hidden]),
+#app.portal-phone-flow .screen-hr-boats .hr-boat-admin:not([hidden]),
+#app.portal-phone-flow .screen-hr-boats #hrBoatRanking {
+  height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-rank {flex:0 0 auto!important;padding:8px 1px!important;font-size:15px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-admin-grid form {min-width:0!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-admin-grid :is(input,select) {font-size:16px!important;min-height:42px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-legend {font-size:12px!important;line-height:1.5!important;white-space:normal!important;overflow-wrap:anywhere!important}
+#app.portal-phone-flow .screen-hr-boats > .hr-boat-score-overlay:not([hidden]) {
+  position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;padding:12px!important;z-index:20000!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-card {
+  width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;max-height:calc(100dvh - 24px)!important;
+  padding:12px!important;gap:8px!important;border-width:2px!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-header {gap:6px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-header h2 {font-size:20px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-header p {font-size:12px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-close {font-size:14px!important;min-height:40px!important;padding:6px 9px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-summary {font-size:15px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-person-title,
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-person-title strong {font-size:16px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-metrics {grid-template-columns:minmax(0,1fr)!important;font-size:13px!important}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-score-hint {font-size:11px!important}
+@media(prefers-reduced-motion:reduce){
+  #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel {transition:none!important}
 }
 </style>
 </body>
