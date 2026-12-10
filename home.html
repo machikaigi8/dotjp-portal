@@ -15639,21 +15639,31 @@ function fitCanvas() {
   const compact = state.currentScreen === "client-send";
   const virtualWidth = compact ? 800 : 1440;
   const virtualHeight = compact ? 900 : 1024;
-  const scale = Math.min(width / virtualWidth, availableHeight / virtualHeight);
+  const mobile = (window.innerWidth || width) <= 700;
+  const mobileHome = mobile && state.currentScreen === "home";
+  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview"].includes(state.currentScreen);
+  const mobileWide = mobile && !mobileHome && !mobileFlow;
+  const scale = mobileWide
+    ? Math.max(width / virtualWidth, 0.75)
+    : Math.min(width / virtualWidth, availableHeight / virtualHeight);
 
   const frame = document.getElementById("canvasFrame");
   const holder = document.getElementById("canvasHolder");
   const app = document.getElementById("app");
   if (!frame || !holder) return;
-  const mobileHome = Math.min(width, window.innerWidth || width) <= 700 && state.currentScreen === "home";
 
   if (app) {
     app.style.boxSizing = "border-box";
     app.style.paddingTop = reservedHeight ? `${reservedHeight}px` : "0px";
     app.classList.toggle("portal-phone-home", mobileHome);
-    app.classList.toggle("portal-phone-screen", !mobileHome && Math.min(width, window.innerWidth || width) <= 700);
+    app.classList.toggle("portal-phone-flow", mobileFlow);
+    app.classList.toggle("portal-phone-screen", mobileWide);
+    if (app.dataset.mobileLastScreen !== state.currentScreen) {
+      app.dataset.mobileLastScreen = state.currentScreen;
+      if (mobile) { app.scrollTop = 0; app.scrollLeft = 0; }
+    }
   }
-  if (mobileHome) {
+  if (mobileHome || mobileFlow) {
     frame.style.setProperty("width", "100%", "important");
     frame.style.setProperty("height", "auto", "important");
     frame.style.transform = "none";
@@ -20478,5 +20488,179 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
 });
 </script>
+
+<style>
+#app.portal-phone-screen {
+  display:block!important; width:100%!important;height:100dvh!important;
+  overflow:auto!important;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+#app.portal-phone-screen .canvas-holder {margin:0!important;flex:none!important}
+#app.portal-phone-flow {
+  display:block!important;width:100%!important;height:100dvh!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;
+}
+#app.portal-phone-flow .canvas-holder,
+#app.portal-phone-flow .canvas-frame {
+  position:relative!important;inset:auto!important;width:100%!important;height:auto!important;
+  min-width:0!important;max-width:none!important;overflow:visible!important;transform:none!important;
+}
+#app.portal-phone-flow .screen.is-active {
+  position:relative!important;inset:auto!important;width:100%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;padding:12px 12px 22px!important;
+  display:flex!important;flex-direction:column!important;gap:12px!important;
+  overflow:visible!important;align-items:stretch!important;
+}
+#app.portal-phone-flow .screen > .user-name {
+  position:static!important;inset:auto!important;width:100%!important;height:auto!important;
+  font:500 17px/1.5 Inter,'Noto Sans JP',sans-serif!important;order:-100!important;
+}
+#app.portal-phone-flow .screen > nav:not([hidden]),
+#app.portal-phone-flow .cons-v146-materials-only > nav:not([hidden]),
+#app.portal-phone-flow .mark-figma-stage > nav:not([hidden]) {
+  position:static!important;inset:auto!important;width:100%!important;height:auto!important;
+  max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:none!important;grid-auto-rows:minmax(52px,auto)!important;
+  gap:8px!important;align-items:stretch!important;order:-80!important;
+}
+#app.portal-phone-flow .screen > nav > button:not([hidden]),
+#app.portal-phone-flow .cons-v146-materials-only > nav > button:not([hidden]),
+#app.portal-phone-flow .mark-figma-stage > nav > button:not([hidden]) {
+  position:static!important;inset:auto!important;width:100%!important;min-width:0!important;
+  max-width:none!important;height:auto!important;min-height:52px!important;max-height:none!important;
+  font:600 17px/1.25 Inter,'Noto Sans JP',sans-serif!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;margin:0!important;
+  padding:8px 6px!important;grid-column:auto!important;grid-row:auto!important;
+}
+#app.portal-phone-flow .screen > :is([data-common-back],.v146-back,.common-back-button,.mark-main-back):not([hidden]) {
+  position:static!important;inset:auto!important;align-self:flex-start!important;
+  width:auto!important;min-width:88px!important;height:44px!important;min-height:44px!important;
+  padding:0 14px!important;margin:0!important;font:500 18px/44px Inter,'Noto Sans JP',sans-serif!important;
+  order:100!important;
+}
+#app.portal-phone-flow .screen > :is(.cons-call-choice-buttons,.department-placeholder-panel,.cons-v146-call-stage,.cons-v146-staff-stage,.department-materials-stage,.client-material-custom,.client-mail-panel,.client-mail-preview-panel,.client-form-fields,.start-panel,.task-end-panel,.mark-figma-stage):not([hidden]) {
+  position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;height:auto!important;max-height:none!important;min-height:0!important;
+  margin:0!important;padding:12px!important;overflow:visible!important;
+}
+#app.portal-phone-flow .screen[data-screen="department-pg"] > .department-placeholder-panel:empty,
+#app.portal-phone-flow :is(.screen-client-contact,.screen-client-send) > .client-panel:empty {display:none!important}
+#app.portal-phone-flow .cons-call-choice-buttons {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+}
+#app.portal-phone-flow .cons-call-choice-buttons > button {
+  width:100%!important;min-width:0!important;height:54px!important;font-size:17px!important;white-space:normal!important;
+}
+#app.portal-phone-flow .cons-v146-call-stage {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+#app.portal-phone-flow .cons-v146-call-stage > .cons-v146-student {order:-1;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:12px!important;min-width:0!important}
+#app.portal-phone-flow .cons-v146-call-stage > .cons-v146-script {width:100%!important;height:65dvh!important;min-height:380px!important}
+#app.portal-phone-flow .cons-v146-script > iframe:not([hidden]) {width:100%!important;height:100%!important}
+#app.portal-phone-flow .cons-student-fields {grid-template-columns:minmax(0,1fr)!important}
+#app.portal-phone-flow .cons-student-field {grid-column:1/-1!important;min-width:0!important}
+#app.portal-phone-flow .cons-student-header,#app.portal-phone-flow .cons-student-searchbar,#app.portal-phone-flow .cons-student-navigation {flex-wrap:wrap!important;gap:8px!important;width:100%!important}
+#app.portal-phone-flow .cons-student-header h2 {font-size:20px!important}
+#app.portal-phone-flow .cons-v146-staff-stage {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .cons-v146-staff-stage :is(.cons-v146-people,.cons-v146-stats) {position:static!important;inset:auto!important;width:100%!important;height:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:auto!important;gap:8px!important}
+#app.portal-phone-flow .cons-v146-staff-stage .cons-v146-people {max-height:220px!important;overflow:auto!important}
+#app.portal-phone-flow .cons-v146-people button {width:100%!important;height:44px!important;font-size:16px!important}
+#app.portal-phone-flow .cons-v146-staff-stage .cons-v146-stats {grid-template-columns:minmax(0,1fr)!important}
+#app.portal-phone-flow .cons-v146-stat {width:100%!important;height:auto!important;min-height:160px!important;padding:8px!important;font-size:18px!important}
+#app.portal-phone-flow .cons-v146-stat h3,#app.portal-phone-flow .cons-v146-period-control {font-size:17px!important}
+#app.portal-phone-flow .cons-v146-staff-status {position:static!important;width:100%!important;margin:0!important;font-size:14px!important}
+#app.portal-phone-flow .cons-v146-materials-only {position:static!important;width:100%!important;height:auto!important;order:-75!important}
+#app.portal-phone-flow .cons-v146-materials-only .cons-v146-results-go,
+#app.portal-phone-flow .screen > :is(.cons-v146-add-doc,.v184-material-add,.dept-material-action,.client-material-email,.client-material-results):not([hidden]) {
+  position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;
+  min-height:48px!important;height:auto!important;margin:6px 0 0!important;padding:10px!important;font:600 17px/1.3 Inter,'Noto Sans JP',sans-serif!important;
+}
+#app.portal-phone-flow :is(#departmentMaterialsGrid,.client-material-custom .department-material-grid) {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:none!important;grid-auto-rows:auto!important;width:100%!important;
+  max-width:100%!important;height:auto!important;min-height:0!important;gap:8px!important;margin:0!important;padding:0!important;overflow:visible!important;
+}
+#app.portal-phone-flow :is(#departmentMaterialsGrid,.client-material-custom) .department-material-entry {
+  width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;
+}
+#app.portal-phone-flow :is(#departmentMaterialsGrid,.client-material-custom) .department-material-link {
+  width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:60px!important;
+  padding:8px!important;font:500 16px/1.3 Inter,'Noto Sans JP',sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+#app.portal-phone-flow .department-materials-heading {flex-wrap:wrap!important}
+#app.portal-phone-flow .department-materials-heading h2 {font-size:20px!important}
+#app.portal-phone-flow :is(.client-mail-panel,.client-form-fields) {display:flex!important;flex-direction:column!important;gap:12px!important;background:white}
+#app.portal-phone-flow :is(.client-mail-panel,.client-form-fields) > :not([hidden]) {
+  position:relative!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:100%!important;
+  height:auto!important;margin:0!important;transform:none!important;
+}
+#app.portal-phone-flow :is(.client-mail-panel,.client-form-fields) :is(input:not([type=hidden]),select,textarea) {
+  max-width:100%!important;width:100%!important;font-size:16px!important;min-height:44px!important;
+}
+#app.portal-phone-flow :is(.client-mail-panel,.client-form-fields) :is(label,span,.client-message-label) {
+  font-size:16px!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+#app.portal-phone-flow .client-form-fields > :is(.client-form-control,.client-message-region,.client-form-name-row) {display:flex!important;flex-direction:column!important;gap:5px!important}
+#app.portal-phone-flow .client-name-inputs {display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;gap:6px!important}
+#app.portal-phone-flow .client-form-fields .client-name-inputs > input {position:static!important}
+#app.portal-phone-flow .client-form-fields #clientMessage {position:static!important;inset:auto!important;min-height:240px!important;height:240px!important}
+#app.portal-phone-flow .screen-client-send > :is(.client-form-template-edit,.client-form-template-status,.client-edge-link):not([hidden]) {position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;height:auto!important;font-size:16px!important;min-height:44px!important;padding:8px!important}
+#app.portal-phone-flow .screen-client-send > .client-edge-link {order:-60!important}
+#app.portal-phone-flow .screen-client-send .client-subtabs {order:-70!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#app.portal-phone-flow .client-mail-panel .client-mail-verify {display:flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;font-size:16px!important}
+#app.portal-phone-flow .client-mail-panel .client-mail-actions {display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+#app.portal-phone-flow .client-mail-panel .client-mail-actions > button {flex:1 1 90px!important;width:auto!important;min-height:44px!important;height:auto!important;font-size:16px!important;padding:8px!important}
+#app.portal-phone-flow .client-mail-panel :is(#clientMailSignatureSettings,#clientMailEditTemplate):not([hidden]) {position:static!important;min-height:44px!important;height:auto!important;font-size:15px!important}
+#app.portal-phone-flow .client-mail-panel .client-mail-status {white-space:normal!important;overflow-wrap:anywhere!important}
+#app.portal-phone-flow .client-mail-preview-panel > :is(.client-mail-preview-head,.client-mail-preview-body,.client-mail-preview-change,.client-mail-preview-send) {
+  position:static!important;inset:auto!important;width:100%!important;height:auto!important;max-height:none!important;font-size:16px!important;margin:0 0 10px!important;
+}
+#app.portal-phone-flow .client-mail-preview-panel > :is(.client-mail-preview-change,.client-mail-preview-send) {min-height:48px!important}
+#app.portal-phone-flow .mark-figma-stage {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .mark-figma-stage > :not(nav):not([hidden]) {position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;height:auto!important;min-width:0!important}
+#app.portal-phone-flow .mark-figma-main:not([hidden]) {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+#app.portal-phone-flow .mark-figma-main > :not([hidden]) {grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}
+#app.portal-phone-flow .mark-figma-chat {height:440px!important}
+#app.portal-phone-flow .mark-info-right {overflow:auto!important}
+#app.portal-phone-flow .screen-marketing > #markSourcesNew:not([hidden]) {position:static!important;inset:auto!important;width:100%!important;height:44px!important;font-size:16px!important}
+#app.portal-phone-flow .screen-marketing > .mark-source-editor:not([hidden]) {position:fixed!important;inset:0!important;overflow:auto!important;align-items:flex-start!important}
+#app.portal-phone-flow .mark-source-editor > :not([hidden]) {max-width:100%!important}
+#app.portal-phone-flow :is(.mtg-list-shell,.mtg-staff-shell) :is(.mtg-manager-grid,.mtg-row) {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+#app.portal-phone-flow .mtg-list-head {flex-wrap:wrap!important;height:auto!important;gap:8px!important}
+#app.portal-phone-flow :is(.mtg-list-head,.mtg-staff-header) h2 {font-size:22px!important}
+#app.portal-phone-flow :is(.mtg-day,.mtg-title) {font-size:18px!important}
+#app.portal-phone-flow .mtg-meeting-list {height:auto!important;max-height:none!important}
+#app.portal-phone-flow .mtg-status-set {flex-wrap:wrap!important}
+#app.portal-phone-flow .office-expense-top {flex-wrap:wrap!important}
+#app.portal-phone-flow .office-expense-table-wrap {max-width:100%!important;overflow-x:auto!important}
+#app.portal-phone-flow .office-expense-table {min-width:780px!important}
+#app.portal-phone-flow .start-panel {padding:16px!important}
+#app.portal-phone-flow .start-panel h1 {font-size:30px!important}
+#app.portal-phone-flow .start-subtitle {font-size:20px!important}
+#app.portal-phone-flow .start-week-label {font-size:14px!important}
+#app.portal-phone-flow .start-task-board {height:235px!important}
+#app.portal-phone-flow .start-task-board-head {font-size:16px!important;padding:8px!important;height:48px!important}
+#app.portal-phone-flow .start-task-list {height:calc(100% - 48px)!important;padding:8px!important}
+#app.portal-phone-flow .start-task-list button {font-size:16px!important}
+#app.portal-phone-flow .preset-task-board {height:auto!important}
+#app.portal-phone-flow .preset-task-board-title {height:auto!important;font-size:18px!important;padding:8px!important}
+#app.portal-phone-flow .preset-task-grid {height:auto!important;gap:8px!important;padding:8px!important}
+#app.portal-phone-flow .preset-task-button {font-size:17px!important;height:auto!important;min-height:50px!important;padding:8px!important}
+#app.portal-phone-flow .selected-task-line {font-size:16px!important;white-space:normal!important}
+#app.portal-phone-flow .start-task-button {position:static!important;inset:auto!important;width:100%!important;height:52px!important;font-size:23px!important}
+#app.portal-phone-flow .task-end-panel {display:flex!important;flex-direction:column!important;gap:12px!important}
+#app.portal-phone-flow .task-end-panel > :not([hidden]) {position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;height:auto!important;margin:0!important}
+#app.portal-phone-flow .task-end-panel > h1 {font-size:24px!important;line-height:1.35!important}
+#app.portal-phone-flow .progress-columns {grid-template-columns:minmax(0,1fr)!important;overflow:visible!important}
+#app.portal-phone-flow .progress-group h2 {font-size:19px!important}
+#app.portal-phone-flow .progress-group label {font-size:16px!important;white-space:normal!important}
+#app.portal-phone-flow .progress-group input {max-width:90px!important;font-size:16px!important}
+#app.portal-phone-flow .task-end-panel > :is(#reflection,#tomorrowGoal) {min-height:90px!important;font-size:16px!important}
+#app.portal-phone-flow .task-end-panel > .task-submit {min-height:52px!important;font-size:22px!important}
+#app.portal-phone-flow .screen dialog {max-width:calc(100vw - 24px)!important;max-height:85dvh!important;overflow:auto!important}
+#app.portal-phone-flow .screen :is(input,select,textarea):not([type=hidden]) {font-size:max(16px,1em)}
+@media(min-width:520px){
+  #app.portal-phone-flow .screen > nav:not([hidden]),#app.portal-phone-flow .cons-v146-materials-only > nav:not([hidden]) {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+</style>
 </body>
 </html>
