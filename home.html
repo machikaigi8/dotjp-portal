@@ -6999,8 +6999,9 @@ line-height: 1.5 !important;
 .screen-hp-edit .portal-support-form input[type="search"]{letter-spacing:normal}
 .screen-hp-edit .portal-support-form .portal-support-filter-status{font-size:15px;color:#526077;min-height:20px}
 .screen-hp-edit .portal-support-form button:disabled{opacity:.55;cursor:not-allowed}
-#homeRegionCurrent.is-read-only{background:#646b89!important;font-size:43px!important}
-#homeRegionCurrent.is-read-only::after{content:'閲覧専用';position:absolute;top:62px;left:0;width:100%;font:700 19px/25px 'Noto Sans JP',sans-serif;text-align:center;color:#646b89}
+#homeRegionCurrent.is-read-only{background:#646b89!important}
+#homeReadOnlyLabel{position:absolute;left:1068px;top:19px;width:160px;height:60px;display:flex;align-items:center;justify-content:flex-end;color:#646b89;font:700 24px/1.2 'Noto Sans JP',sans-serif;white-space:nowrap}
+#homeReadOnlyLabel[hidden]{display:none!important}
 #portalInitialRegionSetup .portal-initial-region-choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media(max-width:520px){#portalInitialRegionSetup .portal-initial-region-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -7096,6 +7097,7 @@ line-height: 1.5 !important;
 
         <section class="screen screen-home" data-screen="home">
           <div class="user-name" data-user-name>＜名前＞</div>
+          <div id="homeReadOnlyLabel" hidden>閲覧専用</div>
           <div class="home-region-current" id="homeRegionCurrent" aria-label="現在の表示支部">東京</div>
 
           <div class="home-summary">
@@ -11576,7 +11578,10 @@ function updateRegion() {
     current.textContent=portalBranchVisibleName();
     current.title=readOnly?'他支部閲覧中（編集不可）':'所属支部';
     current.classList.toggle('is-read-only',readOnly);
+    current.closest('.screen-home')?.classList.toggle('is-read-only-home',readOnly);
   }
+  const readOnlyLabel=document.getElementById('homeReadOnlyLabel');
+  if(readOnlyLabel)readOnlyLabel.hidden=!readOnly;
   const destinations=['kanto','miyagi','kansai','hiroshima','kumamoto'].filter(r=>r!==state.region);
   document.querySelectorAll('[data-home-branch]').forEach((button,index)=>{
     const region=destinations[index];
@@ -20246,14 +20251,19 @@ window.addEventListener('DOMContentLoaded',()=>{
   align-self:center!important;width:72px!important;min-width:72px!important;height:30px!important;
   box-sizing:border-box!important;padding:0!important;font:600 17px/30px Inter,'Noto Sans JP',sans-serif!important;
 }
-#app.portal-phone-home .screen-home #homeRegionCurrent.is-read-only {
-  flex-direction:column!important;justify-content:center!important;
-  gap:0!important;font-size:15px!important;line-height:16px!important;
+#app.portal-phone-home .screen-home.is-active.is-read-only-home {
+  grid-template-columns:minmax(0,1fr) auto 72px 72px!important;
 }
-#app.portal-phone-home .screen-home #homeRegionCurrent.is-read-only::after {
-  position:static!important;inset:auto!important;width:auto!important;
-  display:block;flex:none;color:#fff!important;
-  font:700 9px/10px 'Noto Sans JP',sans-serif!important;white-space:nowrap;
+#app.portal-phone-home .screen-home #homeReadOnlyLabel {
+  position:static!important;grid-column:2!important;grid-row:1!important;
+  align-self:center!important;width:auto!important;height:30px!important;
+  font:700 11px/1.2 'Noto Sans JP',sans-serif!important;
+}
+#app.portal-phone-home .screen-home.is-read-only-home .home-region-current {
+  grid-column:3!important;
+}
+#app.portal-phone-home .screen-home.is-read-only-home .task-end-button {
+  grid-column:4!important;
 }
 #app.portal-phone-home .screen-home .home-summary {
   grid-column:1/-1!important;grid-row:2!important;
