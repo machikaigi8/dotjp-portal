@@ -7163,7 +7163,6 @@ line-height: 1.5 !important;
 
           <section class="links-panel">
             <h2>リンク集</h2>
-            <button type="button" id="representativeDashboardEntry" class="home-manager-shortcut" data-route="schedule-review">タスク予定確認</button>
             <button type="button" id="lineSettingsOpen" class="line-settings-entry" hidden>LINE連携</button>
 
             <button type="button" id="lineUnlinkEntry" class="line-unlink-entry" hidden>LINE連携を解除する</button>
@@ -13127,7 +13126,6 @@ async function loadPortalProfile() {
     state.isRepresentative = Boolean(data.representative);
     state.canEditRoster = Boolean(data.can_edit_roster || state.isDeveloper);
     state.canManageMeetings = Boolean(data.can_manage_meetings);
-    document.getElementById("representativeDashboardEntry").hidden = false;
     const homeReviewButton = document.getElementById("homeReviewButton");
     homeReviewButton.textContent = "代表";
     homeReviewButton.dataset.route = "representative-dashboard";
@@ -13164,7 +13162,6 @@ async function loadPortalProfile() {
     fitCanvas();
     state.canEditRoster = false;
     state.canManageMeetings = false;
-    document.getElementById("representativeDashboardEntry").hidden = false;
     const homeReviewButton = document.getElementById("homeReviewButton");
     homeReviewButton.textContent = "代表";
     homeReviewButton.dataset.route = "representative-dashboard";
