@@ -20085,7 +20085,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-home {
   width:100vw!important;height:100dvh!important;
   display:block!important;overflow-x:hidden!important;overflow-y:auto!important;
-  place-items:initial!important;overscroll-behavior-y:contain;
+  place-items:initial!important;overscroll-behavior:none;
 }
 #app.portal-phone-home .canvas-holder {
   width:100%!important;height:auto!important;min-width:0!important;
@@ -20234,7 +20234,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   grid-template-rows:auto auto auto auto!important;
   align-content:start!important;
   column-gap:8px!important;row-gap:9px!important;
-  padding:10px 10px 28px!important;
+  padding:10px 10px 8px!important;min-height:0!important;
 }
 #app.portal-phone-home .screen-home .user-name {
   grid-column:1!important;grid-row:1!important;
@@ -20249,7 +20249,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-home .screen-home .home-summary {
   grid-column:1/-1!important;grid-row:2!important;
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-template-rows:125px minmax(108px,auto)!important;
+  grid-template-rows:clamp(96px,calc(100dvh - 575px),125px) minmax(108px,auto)!important;
 }
 #app.portal-phone-home .screen-home .home-summary .summary-cell {
   border-right:0!important;border-bottom:1px solid #000060!important;
@@ -20372,6 +20372,9 @@ window.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-home .screen-home .line-settings-entry,
 #app.portal-phone-home .screen-home .line-unlink-entry {
   font-size:12px!important;min-height:30px!important;padding:5px 8px!important;
+}
+#app.portal-phone-home .screen-home .task-summary-list {
+  overscroll-behavior-y:contain;
 }
 #app.portal-phone-screen {
   place-items:start center!important;align-content:start!important;
