@@ -20946,8 +20946,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 }
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel {
   position:absolute!important;top:auto!important;left:50%!important;right:auto!important;
-  bottom:calc(100px + var(--boat-progress,0) * (100% - 168px) / 100)!important;
-  width:min(76px,94%)!important;min-width:0!important;max-width:100%!important;height:56px!important;
+  bottom:calc(122px + var(--boat-progress,0) * (100% - 200px) / 100)!important;
+  width:min(76px,86%)!important;min-width:0!important;max-width:100%!important;height:56px!important;
   transform:translateX(-50%) translateY(calc(var(--boat-dive,0px) * .5)) rotate(var(--boat-tilt,0deg))!important;
   transform-origin:24% 78%!important;transition:bottom .7s ease,transform .85s ease-in-out,opacity .85s ease-in-out!important;
 }
@@ -21061,8 +21061,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 }
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel svg {
   display:block!important;animation:none!important;overflow:visible!important;
-  transform-origin:24% 78%!important;
-  transform:translateY(calc(var(--boat-dive,0px) * .7)) rotate(var(--boat-tilt,0deg))!important;
+  transform-origin:50% 65%!important;
+  transform:translateY(calc(var(--boat-dive,0px) * .38)) rotate(var(--boat-tilt,0deg))!important;
   opacity:var(--boat-opacity,1)!important;
   transition:transform .85s ease-in-out,opacity .55s ease-in-out!important;
 }
@@ -21071,6 +21071,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 }
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel::before {
   transform:none!important;z-index:3!important;
+}
+#app.portal-phone-flow .screen-hr-boats .hr-boat-vessel.hr-boat-submerging::before {
+  bottom:7px!important;
 }
 .screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset .hr-boat-surface,
 #app.portal-phone-flow .screen-hr-boats .hr-boat-vessel.hr-boat-instant-reset svg {
