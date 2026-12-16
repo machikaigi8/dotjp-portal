@@ -7160,7 +7160,6 @@ line-height: 1.5 !important;
               <button type="button" class="blue-menu" data-route="schedule">スケジュール登録</button>
               <button id="hpEditButton" type="button" class="blue-menu">HPへの要望</button>
               <button id="homeReviewButton" type="button" class="blue-menu" data-route="representative-dashboard">代表</button>
-              <button type="button" class="blue-menu" data-route="private-notes">AI議事録</button>
             </div>
           </section>
 
@@ -7173,7 +7172,7 @@ line-height: 1.5 !important;
               <a class="green-menu" href="https://docs.google.com/spreadsheets/d/1isxF8Tmc6FnSVq0IhrcoHMxO6CbnBqD4mrqGBsEWiJg/edit?usp=sharing" target="_blank" rel="noopener noreferrer">経営管理シート</a>
               <a class="green-menu" href="https://docs.google.com/spreadsheets/d/1Tgw7UTuS1HPIt1_vaRi8em5atPb1QQW_sokdY9AH7DE/edit?usp=sharing" target="_blank" rel="noopener noreferrer">経費発生報告</a>
               <a class="green-menu form-link" href="https://docs.google.com/forms/d/e/1FAIpQLSc-vCSYxRdcyz-F6B5-RIBOOZODO-FHwI-qwj06nYSF77EOkQ/viewform" target="_blank" rel="noopener noreferrer">説明会申込フォーム</a>
-              <button type="button" class="green-menu screen-share-link" data-route="screen-share">画面共有</button>
+              <button type="button" class="green-menu screen-share-link" data-route="mtg-hub">MTG関連</button>
             </div>
           </section>
           <div id="lineSettingsOverlay" class="line-settings-overlay" role="dialog" aria-modal="true" aria-labelledby="lineSettingsTitle" hidden>
@@ -8454,12 +8453,30 @@ line-height: 1.5 !important;
           </div>
         </section>
 
-        <section class="screen screen-private-notes" data-screen="private-notes" aria-label="AI議事録">
+        <section class="screen screen-mtg-hub" data-screen="mtg-hub" aria-label="MTG関連">
+          <div class="user-name" data-user-name>＜名前＞</div>
+          <div class="mtg-hub-panel"><h1>MTG関連</h1><nav class="mtg-hub-grid" aria-label="MTG関連メニュー">
+              <button type="button" data-route="screen-share">画面共有</button>
+              <button type="button" data-route="notes-hub">議事録</button>
+            </nav></div>
+          <button type="button" class="common-back-button" data-common-back data-back-route="home">←戻る</button>
+        </section>
+
+        <section class="screen screen-mtg-hub" data-screen="notes-hub" aria-label="議事録">
+          <div class="user-name" data-user-name>＜名前＞</div>
+          <div class="mtg-hub-panel"><h1>議事録</h1><nav class="mtg-hub-grid" aria-label="議事録メニュー">
+              <button type="button" data-route="private-notes">作成する</button>
+              <button type="button" data-route="private-notes-library">保存した議事録を見る</button>
+            </nav></div>
+          <button type="button" class="common-back-button" data-common-back data-back-route="mtg-hub">←戻る</button>
+        </section>
+
+        <section class="screen screen-private-notes" data-screen="private-notes" aria-label="議事録">
           <div class="private-notes-panel">
-            <header class="pn-header"><h1>AI議事録</h1><span>本人専用</span></header>
+            <header class="pn-header"><h1 id="pnPageTitle">議事録</h1><span>本人専用</span></header>
             <p id="pnStatus" role="status">接続を確認中…</p>
             <div class="pn-layout">
-              <section class="pn-box">
+              <section class="pn-box" id="pnCreateBox">
                 <h2>新しい文字起こし</h2>
                 <form id="pnPrepare">
                   <label>会議名<input id="pnTitle" maxlength="160" required placeholder="支部MTG"></label>
@@ -8479,7 +8496,7 @@ line-height: 1.5 !important;
                   </form>
                 </details>
               </section>
-              <section class="pn-box">
+              <section class="pn-box" id="pnLibraryBox" hidden>
                 <div class="pn-list-head"><h2>自分の議事録</h2><button id="pnRefresh" type="button">更新</button></div>
                 <div id="pnList"></div>
                 <section id="pnDetail" hidden>
@@ -8491,7 +8508,7 @@ line-height: 1.5 !important;
               </section>
             </div>
           </div>
-          <button type="button" class="common-back-button" data-common-back data-back-route="home">←戻る</button>
+          <button type="button" class="common-back-button" data-common-back data-back-route="notes-hub">←戻る</button>
         </section>
 
         <section class="screen screen-share" data-screen="screen-share">
@@ -8503,7 +8520,7 @@ line-height: 1.5 !important;
                 <h1>画面共有</h1>
                 <p>ポータル内のログインユーザー同士で共有</p>
               </div>
-              <button class="portal-back-button" type="button" data-route="home">← ホーム</button>
+              <button class="portal-back-button" type="button" data-route="mtg-hub">← MTG関連</button>
             </div>
 
             <div class="screen-share-grid">
@@ -9182,6 +9199,9 @@ const screenNames = new Set([
   "meeting-attendance",
   "screen-share",
   "private-notes",
+  "private-notes-library",
+  "mtg-hub",
+  "notes-hub",
   "task-end"
 ]);
 
@@ -10145,12 +10165,12 @@ function showScreen(name, updateHash = true, recordHistory = true) {
   }
 
   document.querySelectorAll(".screen").forEach((screen) => {
-    screen.classList.toggle("is-active", screen.dataset.screen === name);
+    screen.classList.toggle("is-active", screen.dataset.screen === (name === "private-notes-library" ? "private-notes" : name));
   });
-  if(previousScreen==="private-notes"&&name!=="private-notes")privateNotesLeave();
+  if(pnIsScreen(previousScreen)&&previousScreen!==name)privateNotesLeave();
   state.currentScreen = name;
   fitCanvas();
-  if(name==="private-notes")privateNotesEnter();
+  if(pnIsScreen(name))privateNotesEnter();
 
   if (name === "task-start") renderStartTasks();
   if (name === "home") { refreshTaskUi(); void displayYesterdayActivity(); }
@@ -10260,7 +10280,7 @@ if (name === "post-confirm") {
 
 function goBackScreen(event) {
   // 戻るは原則トップ画面。個別指定のみ data-back-route で例外を許可。
-  const explicitlySpecified = event?.currentTarget?.dataset?.backRoute || '';
+  const explicitlySpecified = event?.currentTarget?.dataset?.backRoute || (state.currentScreen === 'screen-share' ? 'mtg-hub' : '');
   const current = state.currentScreen;
   const target = current === 'department-materials' ? (departmentMaterialState.department === 'pg' ? 'home' : departmentMaterialState.department === 'rep' ? 'representative-dashboard' : 'department-'+departmentMaterialState.department) : current === 'client' ? 'home' : current?.startsWith('client-') ? 'client' :
     explicitlySpecified && screenNames.has(explicitlySpecified) ? explicitlySpecified : 'home';
@@ -11798,6 +11818,8 @@ function postTargetOptions() {
     .forEach(el=>add('route:'+el.dataset.route,el.textContent.trim().replace(/\s+/g,' ')));
   document.querySelectorAll('.screen-home .links-grid a[href]')
     .forEach(el=>add('url:'+el.href,el.textContent.trim().replace(/\s+/g,' ')));
+  add('route:screen-share','画面共有');
+  add('route:notes-hub','議事録');
   add('route:client-send','お問い合わせフォーム');
   add('route:client-mail','企業メール送信');
   add('route:client-staff-status','支部員タスク状況');
@@ -15737,7 +15759,7 @@ function fitCanvas() {
   const virtualHeight = compact ? 900 : 1024;
   const mobile = (window.innerWidth || width) <= 700;
   const mobileHome = mobile && state.currentScreen === "home";
-  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","private-notes","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
+  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","private-notes","private-notes-library","mtg-hub","notes-hub","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
   const mobileWide = mobile && !mobileHome && !mobileFlow;
   const scale = mobileWide
     ? Math.max(width / virtualWidth, 0.75)
@@ -21163,7 +21185,16 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-private-notes h3,.screen-private-notes h4{margin:14px 0 6px}
 .screen-private-notes .pn-header span{font-size:17px;color:#475569}
 .screen-private-notes #pnStatus{margin:10px 0 18px;color:#475569;font-size:18px;overflow-wrap:anywhere}
-.screen-private-notes .pn-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.screen-private-notes .pn-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.screen-mtg-hub .mtg-hub-panel{position:absolute;inset:95px 100px 145px;background:#fff;border:4px solid var(--green-border);padding:40px;color:var(--navy)}
+.screen-mtg-hub h1{margin:0;font-size:46px;font-weight:600}
+.screen-mtg-hub .mtg-hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin:110px auto 0;max-width:1000px}
+.screen-mtg-hub .mtg-hub-grid button{background:var(--green);color:#fff;font-size:36px;min-height:130px;padding:18px;cursor:pointer;overflow-wrap:anywhere}
+.screen-mtg-hub .mtg-hub-grid button:focus-visible{outline:4px solid #3080ff;outline-offset:4px}
+#app.portal-phone-flow .screen-mtg-hub .mtg-hub-panel{position:static!important;inset:auto!important;width:100%!important;height:auto!important;padding:18px!important}
+#app.portal-phone-flow .screen-mtg-hub h1{font-size:26px}
+#app.portal-phone-flow .screen-mtg-hub .mtg-hub-grid{grid-template-columns:minmax(0,1fr);gap:12px;margin:22px 0 0}
+#app.portal-phone-flow .screen-mtg-hub .mtg-hub-grid button{font-size:20px;min-height:64px}
 .screen-private-notes .pn-box{border:1px solid #ccd7e2;border-radius:8px;padding:20px;min-width:0;box-sizing:border-box}
 .screen-private-notes form{display:grid;gap:12px}
 .screen-private-notes label{display:grid;gap:4px;font-size:18px}
@@ -21194,6 +21225,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script>
 let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null;
 const pnEl=id=>document.getElementById(id);
+const pnIsScreen=name=>name==='private-notes'||name==='private-notes-library';
 const pnStates={queued:'準備待ち',preparing:'Zoom接続準備中',ready:'準備完了',start_requested:'録音開始を確認中',recording:'文字起こし中',stop_requested:'終了処理を確認中',processing:'文字起こし・要約を取得中',cancel_requested:'キャンセル処理中',completed:'保存済み',failed:'処理失敗',canceled:'キャンセル済み'};
 const pnActiveStates=new Set(['queued','preparing','ready','start_requested','recording','stop_requested','processing','cancel_requested']);
 function pnStatus(message){pnEl('pnStatus').textContent=String(message||'')}
@@ -21201,15 +21233,19 @@ function pnClearDetail(){pnDetailData=null;pnEl('pnDetail').hidden=true;for(cons
 function privateNotesLeave(){pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;}
 function privateNotesEnter(){
  privateNotesLeave();
+ const library=state.currentScreen==='private-notes-library';
+ pnEl('pnPageTitle').textContent=library?'保存した議事録':'議事録を作成する';
+ pnEl('pnCreateBox').hidden=library||state.supportMode;
+ pnEl('pnLibraryBox').hidden=!library||state.supportMode;
  if(state.supportMode){pnStatus('代理ログイン中は本人専用の議事録を利用できません。');pnEl('pnPrepare').hidden=true;pnEl('pnImport').hidden=true;return;}
  pnEl('pnPrepare').hidden=false;pnEl('pnImport').hidden=false;pnStatus('接続を確認中…');void pnLoad();pnTimer=setInterval(()=>{if(!pnBusy)void pnLoad();},5000);
 }
 function pnButton(label,handler){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',handler);return btn}
 async function pnLoad(){
- const epoch=pnEpoch;if(state.currentScreen!=='private-notes'||state.supportMode)return;
+ const epoch=pnEpoch;if(!pnIsScreen(state.currentScreen)||state.supportMode)return;
  try{
   const data=await portalFetch('/api/private-notes');
-  if(epoch!==pnEpoch||state.currentScreen!=='private-notes')return;
+  if(epoch!==pnEpoch||!pnIsScreen(state.currentScreen)||state.supportMode)return;
   const notes=Array.isArray(data.notes)?data.notes:[],active=notes.find(n=>pnActiveStates.has(n.status));
   pnEl('pnPrepareBtn').disabled=pnBusy||!data.runner_online||!!active;
   pnStatus(data.runner_online?'Zoom操作環境：接続中（録音は開始操作後に確認）':'Zoom操作環境：未接続。自動文字起こしはまだ利用できません。保存済み議事録の閲覧・手動保存は利用できます。');
@@ -21221,8 +21257,9 @@ async function pnLoad(){
     if(active.status==='queued')actions.append(pnButton('キャンセル',()=>void pnAction(active.id,'cancel')));
   }
   const root=pnEl('pnList');root.replaceChildren();
-  if(!notes.length){const p=document.createElement('p');p.textContent='保存された議事録はありません。';root.append(p)}
-  for(const n of notes){
+  const saved=notes.filter(n=>n.status==='completed');
+  if(!saved.length){const p=document.createElement('p');p.textContent='保存された議事録はありません。';root.append(p)}
+  for(const n of saved){
     const row=document.createElement('div');row.className='pn-row';
     const info=document.createElement('div');info.className='pn-row-info';const title=document.createElement('strong');title.textContent=n.title;
     const sub=document.createElement('small');sub.textContent=new Date(n.created_at).toLocaleString('ja-JP')+' ｜ '+(pnStates[n.status]||n.status)+(n.cleanup==='pending'?' ｜ Zoom側の削除待ち':'');
