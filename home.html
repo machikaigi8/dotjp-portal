@@ -10295,7 +10295,7 @@ function switchPortalHomeRegion(target,updateHash=false){
   if(state.currentScreen==='hp-edit'&&state.isDeveloper&&
      document.querySelector('[data-hp-tab="requests"]')?.classList.contains('is-active'))void loadHpRequests();
   void loadHomeBranchLinks(target);
-  if(target!==state.preferredRegion)showToast('他支部を閲覧中です。編集・登録・送信はできません。');
+  if(target!==state.preferredRegion)showToast(state.isDeveloper&&!state.supportMode?'他支部の管理設定を編集できます。通常の業務操作は所属支部で行ってください。':'他支部を閲覧中です。編集・登録・送信はできません。');
 
 }
 function routeFromHash() {
@@ -10350,7 +10350,7 @@ function clientFormSharedStatus(text,error=false){
   if(el){el.textContent=text||'';el.style.color=error?'#b42335':'#335d8b';}
 }
 function clientFormSharedCanEdit(){
-  return clientFormSharedState.canEdit && state.preferredRegion && state.region===state.preferredRegion;
+  return clientFormSharedState.canEdit && !state.supportMode && (state.isDeveloper || (state.preferredRegion && state.region===state.preferredRegion));
 }
 function clientFormSharedApply(data,region){
   if(region!==state.region)return;
@@ -11624,12 +11624,12 @@ function updateRegion() {
   const readOnly=Boolean(state.preferredRegion&&state.region!==state.preferredRegion);
   if(current){
     current.textContent=portalBranchVisibleName();
-    current.title=readOnly?'他支部閲覧中（編集不可）':'所属支部';
+    current.title=readOnly?(state.isDeveloper&&!state.supportMode?'他支部閲覧中（管理設定を編集できます）':'他支部閲覧中（編集不可）'):'所属支部';
     current.classList.toggle('is-read-only',readOnly);
     current.closest('.screen-home')?.classList.toggle('is-read-only-home',readOnly);
   }
   const readOnlyLabel=document.getElementById('homeReadOnlyLabel');
-  if(readOnlyLabel)readOnlyLabel.hidden=!readOnly;
+  if(readOnlyLabel){readOnlyLabel.hidden=!readOnly;readOnlyLabel.textContent=state.isDeveloper&&!state.supportMode?'設定可':'閲覧専用';}
   const destinations=['kanto','miyagi','kansai','hiroshima','kumamoto'].filter(r=>r!==state.region);
   document.querySelectorAll('[data-home-branch]').forEach((button,index)=>{
     const region=destinations[index];
@@ -12705,9 +12705,9 @@ async function portalFetch(path, options = {}) {
   const region=['kanto','miyagi','kansai','hiroshima','kumamoto'].includes(state.region)?state.region:'kanto';
   const sharedMarketing=path.startsWith('/api/marketing/') ||
     (path.startsWith('/api/department-materials')&&deptMaterialCurrentDepartment()==='mark');
-  const developerRosterWrite=Boolean(state.isDeveloper&&!state.supportMode&&
-    (path==='/api/roster/save'||path==='/api/roster/delete'));
-  if(!isGet&&!sharedMarketing&&!developerRosterWrite&&path!=='/api/me/initial-region'&&
+  const developerSettingsWrite=Boolean(state.isDeveloper&&!state.supportMode&&
+    ["/api/roster/save","/api/roster/delete","/api/admin/sheets/url","/api/admin/sheets/add","/api/admin/sheets/remove","/api/admin/sheets/connect","/api/line/groups/select","/api/line/activity-group/select","/api/client/form-template","/api/client/mail/settings","/api/rp/programs","/api/rp/programs/delete","/api/department-materials","/api/hr/boat-race"].includes(path));
+  if(!isGet&&!sharedMarketing&&!developerSettingsWrite&&path!=='/api/me/initial-region'&&
      state.preferredRegion&&region!==state.preferredRegion)
     throw new Error('他支部の情報は閲覧専用です。所属支部に戻してください。');
   const key=isGet?`${token}|${supportToken}|${region}|${path}`:null;
@@ -13199,8 +13199,10 @@ async function loadPortalProfile() {
       sessionStorage.setItem(regionSessionOwnerKey,email);
     }else state.region=savedRegion;
     updateRegion();
-    if(typeof portalSheetState!=='undefined'&&state.preferredRegion in portalSheetRegionNames)
-      portalSheetState.region=state.preferredRegion;
+    if(typeof portalSheetState!=='undefined'&&!portalSheetReturn.pending){
+      const sheetRegion=state.isDeveloper&&!state.supportMode?state.region:state.preferredRegion;
+      if(sheetRegion in portalSheetRegionNames)portalSheetState.region=sheetRegion;
+    }
     void loadHomeBranchLinks(state.region,state.region===state.preferredRegion?data.branch_links:null);
 
     const button = document.getElementById("hpEditButton");
@@ -13277,7 +13279,7 @@ function portalSheetRender(){
   const input=document.createElement('input');input.type='url';input.id=id;input.className='portal-sheets-url-input';
   input.placeholder='https://docs.google.com/spreadsheets/d/.../edit';input.maxLength=2000;input.spellcheck=false;
   input.value=item.spreadsheet_url|| (item.spreadsheet_id?'https://docs.google.com/spreadsheets/d/'+item.spreadsheet_id+'/edit':'');
-  const foreign=portalSheetState.region!==state.preferredRegion;
+  const foreign=!(state.isDeveloper&&!state.supportMode)&&portalSheetState.region!==state.preferredRegion;
   input.disabled=portalSheetState.busy||foreign;
   const save=document.createElement('button');save.type='submit';save.className='portal-sheet-save';save.textContent=foreign?'閲覧専用':'保存';save.disabled=portalSheetState.busy||foreign;
   const open=document.createElement('a');open.textContent='開く';open.className='portal-sheets-open';
@@ -13287,7 +13289,7 @@ function portalSheetRender(){
   const actions=document.createElement('div');actions.className='portal-sheets-actions';actions.append(save,open);
   form.append(label,input,actions);
   form.addEventListener('submit',async event=>{
-   event.preventDefault();if(portalSheetState.busy||portalSheetState.region!==state.preferredRegion)return;
+   event.preventDefault();if(portalSheetState.busy||(!(state.isDeveloper&&!state.supportMode)&&item.region!==state.preferredRegion))return;
    const url=input.value.trim();
    if(url&&!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{15,120}(?:\/|[?#]|$)/.test(url)){
     portalSheetStatus('GoogleスプレッドシートのURLを入力してください。');input.focus();return;
