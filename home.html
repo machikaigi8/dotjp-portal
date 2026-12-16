@@ -8486,8 +8486,23 @@ line-height: 1.5 !important;
                   <button id="pnPrepareBtn" type="submit" aria-describedby="pnConsentNotice" disabled>文字起こしを開始する</button>
                   <p class="pn-capture-hint">録音中はポータルのタブを閉じないでください。PC版Chrome・Edge推奨。</p>
                 </form>
-                <p id="pnActive" role="status"></p>
+                <section id="pnProgress" class="pn-progress" hidden aria-label="処理状況">
+                  <div class="pn-progress-head"><h3>処理状況</h3><span id="pnProgressStep"></span></div>
+                  <p id="pnActive" role="status" aria-live="polite"></p>
+                  <progress id="pnProgressBar" hidden aria-label="音声の文字起こし進捗"></progress>
+                  <p id="pnProgressInfo"></p>
+                </section>
                 <div id="pnActions"></div>
+                <section id="pnCreatedResult" class="pn-created-result" hidden aria-labelledby="pnCreatedHeading">
+                  <h3 id="pnCreatedHeading">議事録の作成結果</h3>
+                  <p id="pnCreatedTitle"></p>
+                  <h4>AI要約</h4><pre id="pnCreatedSummary"></pre>
+                  <div class="pn-detail-actions">
+                    <button id="pnCreatedCopy" type="button">要約をコピー</button>
+                    <button id="pnCreatedRetry" type="button" hidden>要約を再作成</button>
+                    <button id="pnCreatedClose" type="button">閉じる</button>
+                  </div>
+                </section>
                 <details class="pn-import">
                   <summary>既存の文字起こし・要約を保存</summary>
                   <form id="pnImport">
@@ -10133,7 +10148,7 @@ function wireActions() {
 
 function showScreen(name, updateHash = true, recordHistory = true) {
   if (!screenNames.has(name)) return;
-  if (state.currentScreen==="private-notes" && name!==state.currentScreen && pnCapture){showToast("録音を終了して保存するか、破棄してから移動してください。");history.replaceState(null,"",portalScreenHash("private-notes"));return;}
+  if (state.currentScreen==="private-notes" && name!==state.currentScreen && pnCapture){showToast("議事録の処理が完了してから移動してください。録音中は終了して保存、または破棄できます。");history.replaceState(null,"",portalScreenHash("private-notes"));return;}
   if (state.user && !hasActiveTaskSelection() && name !== 'task-start') {
     name = 'task-start';
     updateHash = false;
@@ -21207,7 +21222,17 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-private-notes .pn-capture-hint{margin:0;font-size:16px;color:#475569;line-height:1.6}
 .screen-private-notes button:not([data-common-back]){border:0;border-radius:5px;background:#286ab8;color:white;padding:10px 14px;font:inherit;cursor:pointer;min-height:44px}
 .screen-private-notes button:disabled{opacity:.5;cursor:not-allowed}
-.screen-private-notes #pnActive{font-size:17px;overflow-wrap:anywhere}
+.screen-private-notes #pnActive{font-size:17px;overflow-wrap:anywhere;margin:8px 0}
+.screen-private-notes .pn-progress,.screen-private-notes .pn-created-result{border:1px solid #c5d6e6;border-radius:8px;background:#f7fafc;padding:16px;margin:18px 0;min-width:0;overflow-wrap:anywhere}
+.screen-private-notes .pn-progress[hidden],.screen-private-notes .pn-created-result[hidden],.screen-private-notes #pnProgressBar[hidden]{display:none!important}
+.screen-private-notes .pn-progress-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.screen-private-notes .pn-progress-head h3,.screen-private-notes .pn-created-result h3{margin:0;font-size:20px}
+.screen-private-notes #pnProgressStep{font-size:15px;font-weight:600;color:#245987}
+.screen-private-notes #pnProgressInfo{font-size:15px;color:#526174;margin:8px 0 0}
+.screen-private-notes #pnProgressBar{width:100%;height:12px;accent-color:#286ab8}
+.screen-private-notes #pnCreatedTitle{font-weight:600;margin:10px 0}
+.screen-private-notes #pnCreatedSummary{max-height:none;background:white;line-height:1.7}
+.screen-private-notes .pn-created-result .pn-detail-actions{margin-top:12px}
 .screen-private-notes #pnActions,.screen-private-notes .pn-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
 .screen-private-notes .pn-import{border-top:1px solid #ccd7e2;margin-top:18px;padding-top:12px;font-size:17px}
 .screen-private-notes .pn-import summary{cursor:pointer;margin-bottom:10px}
@@ -21227,14 +21252,14 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-flow .screen-private-notes .pn-row button{font-size:14px}
 </style>
 <script>
-let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null,pnCapture=null,pnAiAvailable=false;
+let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null,pnCapture=null,pnAiAvailable=false,pnCreatedData=null;
 const pnEl=id=>document.getElementById(id);
 const pnIsScreen=name=>name==='private-notes'||name==='private-notes-library';
 const pnStates={queued:'準備待ち',preparing:'Zoom接続準備中',ready:'準備完了',start_requested:'録音開始を確認中',recording:'文字起こし中',stop_requested:'終了処理を確認中',processing:'文字起こし・要約を取得中',cancel_requested:'キャンセル処理中',completed:'保存済み',failed:'処理失敗',canceled:'キャンセル済み'};
 const pnActiveStates=new Set(['queued','preparing','ready','start_requested','recording','stop_requested','processing','cancel_requested']);
 function pnStatus(message){pnEl('pnStatus').textContent=String(message||'')}
 function pnClearDetail(){pnEl('pnRetrySummary').hidden=true;pnDetailData=null;pnEl('pnDetail').hidden=true;for(const id of ['pnDetailTitle','pnSummary','pnTranscript'])pnEl(id).textContent=''}
-function privateNotesLeave(){pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;}
+function privateNotesLeave(){pnClearCreated();pnClearProgress();pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;}
 function privateNotesEnter(){
  privateNotesLeave();
  const library=state.currentScreen==='private-notes-library';
@@ -21253,8 +21278,9 @@ async function pnLoad(){
   const notes=Array.isArray(data.notes)?data.notes:[],active=notes.find(n=>pnActiveStates.has(n.status));
   pnAiAvailable=data.browser_ai===true;
   pnEl('pnPrepareBtn').disabled=pnBusy||!!pnCapture||!pnAiAvailable||!!active||!pnCaptureSupported();
-  if(!pnCapture)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':'PCの出力音声とマイクを取得します。「画面全体」のシステム音声共有を許可してください。');
-  pnEl('pnActive').textContent=active?active.title+'｜'+(pnStates[active.status]||active.status):'';
+  if(!pnCapture&&!pnCreatedData)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':'PCの出力音声とマイクを取得します。「画面全体」のシステム音声共有を許可してください。');
+  if(!pnCapture&&active){pnShowProgress('処理状況',active.title+'｜'+(pnStates[active.status]||active.status),active.capture_mode==='browser'?'途中までの文字起こしを保存、または破棄できます。':'処理状態を確認しています。');}
+  else if(!pnCapture&&!pnCreatedData){pnClearProgress();}
   const actions=pnEl('pnActions');actions.replaceChildren();
   if(pnCapture){pnRenderCapture();}
   else if(active?.capture_mode==='browser'){
@@ -21276,7 +21302,7 @@ async function pnLoad(){
     if(['failed','canceled'].includes(n.status)||(n.status==='completed'&&['done','imported'].includes(n.cleanup)))row.append(pnButton('削除',()=>{if(confirm('この議事録を削除しますか？'))void pnWrite('/api/private-notes/delete',{id:n.id},()=>{if(pnDetailData?.id===n.id)pnClearDetail()})}));
     root.append(row);
   }
- }catch(e){if(epoch===pnEpoch){pnEl('pnPrepareBtn').disabled=true;pnStatus(e.message)}}
+ }catch(e){if(epoch===pnEpoch){pnEl('pnPrepareBtn').disabled=true;if(!pnCapture)pnStatus(e.message)}}
 }
 async function pnWrite(path,body,onSuccess){
  if(pnBusy||state.supportMode)return;const epoch=pnEpoch;pnBusy=true;pnEl('pnPrepareBtn').disabled=true;
@@ -21300,14 +21326,54 @@ function pnRequireSystemAudio(stream){
 function pnCaptureSupported(){const m=navigator.mediaDevices;return !!(m?.getUserMedia&&m.getDisplayMedia&&(window.AudioContext||window.webkitAudioContext)&&window.crypto?.randomUUID)}
 function pnBrowserPost(route,body){return portalFetch('/api/private-notes/browser/'+route,{method:'POST',body,timeoutMs:route==='summarize'?180000:90000})}
 function pnCaptureCheck(c){if(pnCapture!==c||state.supportMode||sessionStorage.getItem('dotjp_access_token')!==c.token)throw Error('ログイン状態が変わりました。録音を終了してください。')}
+function pnClearProgress(){
+  pnEl('pnProgress').hidden=true;pnEl('pnProgressStep').textContent='';pnEl('pnActive').textContent='';pnEl('pnProgressInfo').textContent='';pnEl('pnProgressBar').hidden=true;
+}
+function pnShowProgress(step,message,info='',counts=null){
+  pnEl('pnProgress').hidden=false;pnEl('pnProgressStep').textContent=step;pnEl('pnActive').textContent=message;pnEl('pnProgressInfo').textContent=info;
+  const bar=pnEl('pnProgressBar');bar.hidden=!counts;
+  if(counts){bar.max=Math.max(1,counts.total);bar.value=Math.min(counts.done,bar.max);}
+}
+function pnClearCreated(){
+  pnCreatedData=null;pnEl('pnCreatedResult').hidden=true;pnEl('pnCreatedTitle').textContent='';pnEl('pnCreatedSummary').textContent='';pnEl('pnCreatedRetry').hidden=true;pnEl('pnCreatedCopy').disabled=true;
+}
+function pnCanShowCapture(c){return pnCapture===c&&!state.supportMode&&state.currentScreen==='private-notes'&&sessionStorage.getItem('dotjp_access_token')===c.token;}
+function pnStage(c,stage){c.stage=stage;pnRenderCapture();}
 function pnRenderCapture(){
-  const c=pnCapture;if(!c)return;const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
-  pnEl('pnActive').textContent=(c.title||'新しい議事録')+' ｜ '+(c.stopping?'保存処理中':c.started?'録音中':'PC音声・マイクの許可待ち')+' ｜ 処理済み '+c.done+' / '+c.seq+' 区間';
-  if(c.error)pnStatus(c.error+' 未処理の音声はこのタブ内に保持しています。');
-  else if(c.started)pnStatus(c.stopping?'文字起こしを保存しています。':'PCの出力音声とマイクを取得中。会議終了時に「終了して保存」を押してください。');
+  const c=pnCapture;if(!c||!pnCanShowCapture(c))return;const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
+  const titles={display:'1 / 6　PC音声の許可',mic:'2 / 6　マイクの許可',setup:'3 / 6　録音の準備',recording:'4 / 6　録音・文字起こし',drain:'4 / 6　残りの文字起こし',finish:'5 / 6　文字起こしの保存',summarize:'6 / 6　AI要約の作成',detail:'6 / 6　保存結果の取得',cancel:'録音の破棄'};
+  const messages={display:'画面全体とシステム音声の共有を許可してください。',mic:'マイクの使用を許可してください。',setup:'PC音声とマイクを合成し、保存先を準備しています。',recording:c.chunkSending?'録音を続けながら、取得済み音声をAIで文字起こししています。':'PC音声とマイクを録音しています。音声は20秒ごとに文字起こしへ送ります。',drain:c.chunkSending?'残りの音声をAIで文字起こししています。':'残りの音声の処理を確認しています。',finish:'文字起こしを結合し、本人専用の議事録として保存しています。',summarize:'AIが会議内容を整理し、決定事項やTODOなどの要約を作成しています。',detail:'保存された議事録と要約を読み込んでいます。',cancel:'録音データと途中の文字起こしを破棄しています。'};
+  const stage=c.stage||'display',counts=['recording','drain'].includes(stage)&&!c.recovered;
+  const info=counts?'処理済み '+c.done+' / '+c.seq+' 区間'+(c.chunkSending?'（文字起こし中）':''):['summarize','detail'].includes(stage)?'文字起こしは保存済みです。':'';
+  pnShowProgress(c.error?'処理を中断':titles[stage]||'処理中',c.error||messages[stage]||'処理中です。',c.error?c.persisted?'文字起こしは保存済みです。':'未処理の音声はこのタブ内に保持しています。':info,stage==='drain'&&c.seq&&!c.recovered?{done:c.done,total:c.seq}:null);
+  pnStatus(c.title||'新しい議事録');
   if(c.started&&!c.stopping)root.append(pnButton('終了して保存',()=>void pnStopCapture(c)));
-  if(c.stopping&&c.error&&!c.finishing)root.append(pnButton('保存を再試行',()=>void pnStopCapture(c)));
-  if(c.started&&!c.finishing&&!c.canceling)root.append(pnButton('録音を破棄',()=>{if(confirm('録音と途中の文字起こしを破棄しますか？'))void pnCancelCapture(c)}));
+  if(c.stopping&&c.error&&!c.finishing&&!c.persisted)root.append(pnButton('保存を再試行',()=>void pnStopCapture(c)));
+  if(c.started&&!c.finishing&&!c.canceling&&!c.persisted)root.append(pnButton('録音を破棄',()=>{if(confirm('録音と途中の文字起こしを破棄しますか？'))void pnCancelCapture(c)}));
+}
+async function pnShowCreated(c){
+  pnCaptureCheck(c);if(!pnCanShowCapture(c))throw Error('議事録の作成画面に戻ってください。');
+  const result=await portalFetch('/api/private-notes/detail?id='+encodeURIComponent(c.id));
+  pnCaptureCheck(c);if(!pnCanShowCapture(c)||result.note?.status!=='completed'||result.note?.id!==c.id)throw Error('保存した議事録を読み込めませんでした。');
+  pnCreatedData=result.note;const pending=result.note.summary==='要約未作成（再試行できます）'||!String(result.note.summary||'').trim();
+  pnEl('pnCreatedTitle').textContent=result.note.title;
+  pnEl('pnCreatedSummary').textContent=pending?'文字起こしは保存済みです。要約の再作成をお試しください。':result.note.summary;
+  pnEl('pnCreatedRetry').hidden=!pending;pnEl('pnCreatedRetry').disabled=false;pnEl('pnCreatedCopy').disabled=pending;
+  pnEl('pnCreatedResult').hidden=false;pnEl('pnCreatedHeading').textContent=pending?'文字起こしの保存完了':'議事録の作成完了';
+  pnShowProgress(pending?'要約未完了':'作成完了',pending?'文字起こしを保存しました。要約は再作成できます。':'文字起こし・AI要約を本人専用の議事録に保存しました。','');
+  pnStatus(pending?'文字起こしを保存しました。':'議事録の作成が完了しました。');
+  pnEl('pnCreatedResult').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+async function pnFinishSummary(c){
+  let summaryError='';
+  try{pnCaptureCheck(c);pnStage(c,'summarize');await pnBrowserPost('summarize',{id:c.id});}
+  catch(e){summaryError=e.message||'要約に失敗しました。';}
+  try{pnCaptureCheck(c);pnStage(c,'detail');await pnShowCreated(c);}
+  catch(e){
+    if(pnCanShowCapture(c)){pnClearCreated();pnShowProgress('文字起こしの保存完了','保存済み議事録の読み込みに失敗しました。','「保存した議事録を見る」から確認してください。');pnStatus(e.message);}
+    return;
+  }
+  if(summaryError&&pnCreatedData?.summary==='要約未作成（再試行できます）')pnEl('pnProgressInfo').textContent=summaryError;
 }
 function pnReleaseCapture(c){
   if(c.processor){c.processor.onaudioprocess=null;try{c.processor.disconnect()}catch{}}
@@ -21329,23 +21395,24 @@ function pnQueueCapture(c){
 async function pnDrainCapture(c){
   if(c.draining)return c.draining;if(c.error)return;
   c.draining=(async()=>{while(c.queue.length&&pnCapture===c&&!c.canceling){
-    const part=c.queue[0];try{pnCaptureCheck(c);await pnBrowserPost('chunk',{id:c.id,...part});c.queue.shift();c.done++;}
-    catch(e){c.error=e.message||'文字起こしに失敗しました。';break;}pnRenderCapture();
+    const part=c.queue[0];try{pnCaptureCheck(c);c.chunkSending=true;pnRenderCapture();await pnBrowserPost('chunk',{id:c.id,...part});c.queue.shift();c.done++;}
+    catch(e){c.error=e.message||'文字起こしに失敗しました。';break;}finally{c.chunkSending=false;pnRenderCapture();}
   }})();
   try{await c.draining}finally{c.draining=null;pnRenderCapture()}
 }
 async function pnStartCapture(){
   if(pnCapture||pnBusy||state.supportMode||!pnAiAvailable||!pnCaptureSupported())return;
-  const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
+  pnClearCreated();pnClearProgress();
+  const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),stage:'display',queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
   try{
     c.display=await navigator.mediaDevices.getDisplayMedia({
       video:{displaySurface:'monitor'},audio:true,systemAudio:'include',monitorTypeSurfaces:'include',surfaceSwitching:'exclude',preferCurrentTab:false
     });pnCaptureCheck(c);
     pnRequireSystemAudio(c.display);
-    pnStatus('PCの出力音声を取得しました。続いてマイクの使用を許可してください。');
+    pnStage(c,'mic');
     c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});pnCaptureCheck(c);
     if(c.display.getTracks().some(t=>t.readyState!=='live')||!c.mic.getAudioTracks().some(t=>t.readyState==='live'))throw Error('音声共有が終了しました。');
-    c.context=new (window.AudioContext||window.webkitAudioContext)();await c.context.resume();
+    pnStage(c,'setup');c.context=new (window.AudioContext||window.webkitAudioContext)();await c.context.resume();
     if(c.context.state!=='running')throw Error('音声の取得を開始できませんでした。');
     const mixer=c.context.createGain(),mute=c.context.createGain();mute.gain.value=0;
     for(const stream of [c.display,c.mic]){const source=c.context.createMediaStreamSource(stream),gain=c.context.createGain();gain.gain.value=.5;source.connect(gain);gain.connect(mixer);c.nodes.push(source,gain);}
@@ -21363,7 +21430,7 @@ async function pnStartCapture(){
       }
     };
     for(const t of [...c.display.getTracks(),...c.mic.getAudioTracks()])t.addEventListener('ended',()=>{if(pnCapture===c&&!c.stopping)void pnStopCapture(c)},{once:true});
-    pnRenderCapture();
+    pnStage(c,'recording');
   }catch(e){
     pnReleaseCapture(c);
     if(c.started){c.stopping=true;c.error=e.message||'録音を開始できませんでした。';pnRenderCapture();return;}
@@ -21373,25 +21440,37 @@ async function pnStartCapture(){
 async function pnStopCapture(c){
   if(pnCapture!==c||c.finishing||c.canceling)return;c.finishing=true;
   if(!c.stopping){c.stopping=true;pnReleaseCapture(c);pnQueueCapture(c);}
-  c.error='';pnRenderCapture();
+  c.error='';pnStage(c,'drain');
   try{
     pnCaptureCheck(c);if(c.draining)await c.draining;if(c.queue.length){c.error='';await pnDrainCapture(c);}
-    if(c.queue.length)throw Error(c.error||'未処理の音声があります。');if(!c.seq)throw Error('保存できる音声がありません。録音を破棄してください。');
-    await pnBrowserPost('finish',{id:c.id,expected:c.seq});
-    pnCapture=null;pnEl('pnPrepare').reset();showToast('文字起こしを保存しました');await pnLoad();
-    if(sessionStorage.getItem('dotjp_access_token')===c.token&&!state.supportMode)try{await pnBrowserPost('summarize',{id:c.id});showToast('要約も保存しました');}catch{showToast('文字起こしは保存済みです。要約は保存した議事録から再試行できます。');}
+    if(c.queue.length)throw Error(c.error||'未処理の音声があります。');if(!c.seq&&!c.recovered)throw Error('保存できる音声がありません。録音を破棄してください。');
+    pnStage(c,'finish');await pnBrowserPost('finish',{id:c.id,...(c.recovered?{}:{expected:c.seq})});c.persisted=true;
+    pnCaptureCheck(c);pnEl('pnPrepare').reset();
+    await pnFinishSummary(c);
   }catch(e){c.error=e.message||'保存に失敗しました。';}
-  finally{c.finishing=false;if(pnCapture===c)pnRenderCapture();}
+  finally{
+    c.finishing=false;
+    if(pnCapture===c&&c.persisted){pnCapture=null;pnEl('pnActions').replaceChildren();await pnLoad();}
+    else if(pnCapture===c)pnRenderCapture();
+  }
 }
 async function pnCancelCapture(c){
-  if(pnCapture!==c||c.finishing||c.canceling)return;c.canceling=true;c.stopping=true;pnReleaseCapture(c);
+  if(pnCapture!==c||c.finishing||c.canceling)return;c.canceling=true;c.stopping=true;pnReleaseCapture(c);pnStage(c,'cancel');
   try{pnCaptureCheck(c);if(c.draining)await c.draining;await pnBrowserPost('cancel',{id:c.id});c.samples=[];c.queue=[];pnCapture=null;await pnLoad();}
   catch(e){c.error=e.message;c.canceling=false;pnRenderCapture();}
 }
 async function pnRecover(id){
-  if(pnBusy||pnCapture)return;
-  await pnWrite('/api/private-notes/browser/finish',{id},()=>showToast('処理済みの文字起こしを保存しました'));
-  try{await pnBrowserPost('summarize',{id});showToast('要約も保存しました');}catch{}
+  if(pnBusy||pnCapture||state.supportMode)return;
+  pnClearCreated();pnClearProgress();
+  const c={id,token:sessionStorage.getItem('dotjp_access_token'),title:'途中までの議事録',stage:'drain',queue:[],samples:[],nodes:[],seq:0,done:0,started:true,stopping:true,recovered:true,finishing:false,error:''};
+  pnCapture=c;await pnStopCapture(c);
+}
+async function pnRetryCreated(){
+  if(pnCapture||pnBusy||state.supportMode||!pnCreatedData)return;
+  const c={id:pnCreatedData.id,title:pnCreatedData.title,token:sessionStorage.getItem('dotjp_access_token'),stage:'summarize',persisted:true,started:true,stopping:true,finishing:true,queue:[],samples:[],nodes:[],seq:0,done:0,error:''};
+  pnCapture=c;pnEl('pnCreatedRetry').disabled=true;pnEl('pnCreatedClose').disabled=true;
+  try{await pnFinishSummary(c);}
+  finally{if(pnCapture===c){pnCapture=null;pnEl('pnActions').replaceChildren();pnEl('pnCreatedRetry').disabled=false;pnEl('pnCreatedClose').disabled=false;await pnLoad();}}
 }
 window.addEventListener('beforeunload',e=>{if(pnCapture){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',()=>{if(pnCapture)pnReleaseCapture(pnCapture);});
@@ -21399,6 +21478,9 @@ window.addEventListener('pagehide',()=>{if(pnCapture)pnReleaseCapture(pnCapture)
 function pnText(){const n=pnDetailData;return n?n.title+'\n'+new Date(n.created_at).toLocaleString('ja-JP')+'\n\n【要約】\n'+n.summary+'\n\n【文字起こし】\n'+n.transcript:''}
 document.addEventListener('DOMContentLoaded',()=>{
  pnEl('pnPrepare').addEventListener('submit',e=>{e.preventDefault();void pnStartCapture()});
+ pnEl('pnCreatedRetry').addEventListener('click',()=>void pnRetryCreated());
+ pnEl('pnCreatedClose').addEventListener('click',()=>{if(!pnCapture){pnClearCreated();pnClearProgress();void pnLoad();}});
+ pnEl('pnCreatedCopy').addEventListener('click',async()=>{if(!pnCreatedData||state.supportMode||state.currentScreen!=='private-notes'||pnEl('pnCreatedCopy').disabled)return;try{await navigator.clipboard.writeText(pnCreatedData.summary);showToast('要約をコピーしました');}catch{showToast('コピーに失敗しました。');}});
   pnEl('pnRetrySummary').addEventListener('click',async()=>{const id=pnDetailData?.id;if(!id)return;const btn=pnEl('pnRetrySummary');btn.disabled=true;try{await pnBrowserPost('summarize',{id});if(pnDetailData?.id===id)await pnOpen(id);}catch(e){showToast(e.message)}finally{btn.disabled=false}});
  pnEl('pnImport').addEventListener('submit',e=>{e.preventDefault();void pnWrite('/api/private-notes/import',{title:pnEl('pnImportTitle').value,transcript:pnEl('pnImportTranscript').value,summary:pnEl('pnImportSummary').value},()=>e.target.reset())});
  pnEl('pnRefresh').addEventListener('click',()=>void pnLoad());
