@@ -7160,6 +7160,7 @@ line-height: 1.5 !important;
               <button type="button" class="blue-menu" data-route="schedule">スケジュール登録</button>
               <button id="hpEditButton" type="button" class="blue-menu">HPへの要望</button>
               <button id="homeReviewButton" type="button" class="blue-menu" data-route="representative-dashboard">代表</button>
+              <button type="button" class="blue-menu" data-route="private-notes">AI議事録</button>
             </div>
           </section>
 
@@ -8453,6 +8454,46 @@ line-height: 1.5 !important;
           </div>
         </section>
 
+        <section class="screen screen-private-notes" data-screen="private-notes" aria-label="AI議事録">
+          <div class="private-notes-panel">
+            <header class="pn-header"><h1>AI議事録</h1><span>本人専用</span></header>
+            <p id="pnStatus" role="status">接続を確認中…</p>
+            <div class="pn-layout">
+              <section class="pn-box">
+                <h2>新しい文字起こし</h2>
+                <form id="pnPrepare">
+                  <label>会議名<input id="pnTitle" maxlength="160" required placeholder="支部MTG"></label>
+                  <label>Zoom・Google Meetの参加URL<input id="pnUrl" type="url" maxlength="2000" required placeholder="https://meet.google.com/..."></label>
+                  <label class="pn-consent"><input id="pnConsent" type="checkbox" required>参加者に文字起こしを告知し、必要な同意を得ました。</label>
+                  <button id="pnPrepareBtn" type="submit" disabled>文字起こしを開始する</button>
+                </form>
+                <p id="pnActive" role="status"></p>
+                <div id="pnActions"></div>
+                <details class="pn-import">
+                  <summary>既存の文字起こし・要約を保存</summary>
+                  <form id="pnImport">
+                    <label>会議名<input id="pnImportTitle" maxlength="160" required></label>
+                    <label>文字起こし<textarea id="pnImportTranscript" rows="4" required></textarea></label>
+                    <label>要約<textarea id="pnImportSummary" rows="3" required></textarea></label>
+                    <button type="submit">自分の議事録に保存</button>
+                  </form>
+                </details>
+              </section>
+              <section class="pn-box">
+                <div class="pn-list-head"><h2>自分の議事録</h2><button id="pnRefresh" type="button">更新</button></div>
+                <div id="pnList"></div>
+                <section id="pnDetail" hidden>
+                  <h3 id="pnDetailTitle"></h3>
+                  <div class="pn-detail-actions"><button id="pnDownload" type="button">TXT保存</button><button id="pnCopy" type="button">全文コピー</button><button id="pnCloseDetail" type="button">閉じる</button></div>
+                  <h4>要約</h4><pre id="pnSummary"></pre>
+                  <h4>文字起こし</h4><pre id="pnTranscript"></pre>
+                </section>
+              </section>
+            </div>
+          </div>
+          <button type="button" class="common-back-button" data-common-back data-back-route="home">←戻る</button>
+        </section>
+
         <section class="screen screen-share" data-screen="screen-share">
           <div class="user-name" data-user-name>＜名前＞</div>
 
@@ -9140,6 +9181,7 @@ const screenNames = new Set([
   "department-office",
   "meeting-attendance",
   "screen-share",
+  "private-notes",
   "task-end"
 ]);
 
@@ -10105,8 +10147,10 @@ function showScreen(name, updateHash = true, recordHistory = true) {
   document.querySelectorAll(".screen").forEach((screen) => {
     screen.classList.toggle("is-active", screen.dataset.screen === name);
   });
+  if(previousScreen==="private-notes"&&name!=="private-notes")privateNotesLeave();
   state.currentScreen = name;
   fitCanvas();
+  if(name==="private-notes")privateNotesEnter();
 
   if (name === "task-start") renderStartTasks();
   if (name === "home") { refreshTaskUi(); void displayYesterdayActivity(); }
@@ -12707,7 +12751,7 @@ async function portalFetch(path, options = {}) {
     (path.startsWith('/api/department-materials')&&deptMaterialCurrentDepartment()==='mark');
   const developerSettingsWrite=Boolean(state.isDeveloper&&!state.supportMode&&
     ["/api/roster/save","/api/roster/delete","/api/admin/sheets/url","/api/admin/sheets/add","/api/admin/sheets/remove","/api/admin/sheets/connect","/api/line/groups/select","/api/line/activity-group/select","/api/client/form-template","/api/client/mail/settings","/api/rp/programs","/api/rp/programs/delete","/api/department-materials","/api/hr/boat-race"].includes(path));
-  if(!isGet&&!sharedMarketing&&!developerSettingsWrite&&path!=='/api/me/initial-region'&&
+  if(!isGet&&!sharedMarketing&&!developerSettingsWrite&&!path.startsWith('/api/private-notes/')&&path!=='/api/me/initial-region'&&
      state.preferredRegion&&region!==state.preferredRegion)
     throw new Error('他支部の情報は閲覧専用です。所属支部に戻してください。');
   const key=isGet?`${token}|${supportToken}|${region}|${path}`:null;
@@ -15693,7 +15737,7 @@ function fitCanvas() {
   const virtualHeight = compact ? 900 : 1024;
   const mobile = (window.innerWidth || width) <= 700;
   const mobileHome = mobile && state.currentScreen === "home";
-  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
+  const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","private-notes","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
   const mobileWide = mobile && !mobileHome && !mobileFlow;
   const scale = mobileWide
     ? Math.max(width / virtualWidth, 0.75)
@@ -21110,5 +21154,107 @@ document.addEventListener('DOMContentLoaded',()=>{
  #app.portal-phone-flow .screen-task-end #otherProgress,#app.portal-phone-flow .screen-task-end .task-end-panel > :is(#reflection,#tomorrowGoal) {height:45px!important;min-height:45px!important}
 }
 </style>
+
+<style>
+.screen-private-notes .private-notes-panel {position:absolute;inset:70px 76px 110px;background:white;padding:28px 34px;overflow:auto;color:#182c42;font:400 21px/1.5 Inter,'Noto Sans JP',sans-serif;box-sizing:border-box}
+.screen-private-notes .pn-header,.screen-private-notes .pn-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.screen-private-notes h1{margin:0;font-size:38px;font-weight:600}
+.screen-private-notes h2{font-size:24px;margin:0 0 12px}
+.screen-private-notes h3,.screen-private-notes h4{margin:14px 0 6px}
+.screen-private-notes .pn-header span{font-size:17px;color:#475569}
+.screen-private-notes #pnStatus{margin:10px 0 18px;color:#475569;font-size:18px;overflow-wrap:anywhere}
+.screen-private-notes .pn-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.screen-private-notes .pn-box{border:1px solid #ccd7e2;border-radius:8px;padding:20px;min-width:0;box-sizing:border-box}
+.screen-private-notes form{display:grid;gap:12px}
+.screen-private-notes label{display:grid;gap:4px;font-size:18px}
+.screen-private-notes :is(input:not([type=checkbox]),textarea){width:100%;padding:8px 10px;box-sizing:border-box;border:1px solid #9fadb9;border-radius:5px;font:inherit;background:white;color:#182c42;min-width:0}
+.screen-private-notes .pn-consent{display:flex;align-items:flex-start;font-size:16px;gap:8px}
+.screen-private-notes .pn-consent input{flex:none;margin-top:5px}
+.screen-private-notes button:not([data-common-back]){border:0;border-radius:5px;background:#286ab8;color:white;padding:10px 14px;font:inherit;cursor:pointer;min-height:44px}
+.screen-private-notes button:disabled{opacity:.5;cursor:not-allowed}
+.screen-private-notes #pnActive{font-size:17px;overflow-wrap:anywhere}
+.screen-private-notes #pnActions,.screen-private-notes .pn-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
+.screen-private-notes .pn-import{border-top:1px solid #ccd7e2;margin-top:18px;padding-top:12px;font-size:17px}
+.screen-private-notes .pn-import summary{cursor:pointer;margin-bottom:10px}
+.screen-private-notes #pnList{display:grid;gap:8px}
+.screen-private-notes .pn-row{border-bottom:1px solid #dbe3eb;padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.screen-private-notes .pn-row-info{min-width:0;flex:1;overflow-wrap:anywhere}
+.screen-private-notes .pn-row-info small{display:block;color:#526174;font-size:14px}
+.screen-private-notes .pn-row button{font-size:16px;padding:6px 10px}
+.screen-private-notes #pnDetail{margin-top:20px;border-top:1px solid #ccd7e2;padding-top:10px}
+.screen-private-notes pre{font:inherit;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border:1px solid #dbe3eb;background:#f8fafc;border-radius:5px;max-height:360px;overflow:auto}
+#app.portal-phone-flow .screen-private-notes .private-notes-panel{position:static!important;inset:auto!important;width:100%!important;height:auto!important;padding:10px!important;overflow:visible!important;font-size:16px}
+#app.portal-phone-flow .screen-private-notes .pn-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+#app.portal-phone-flow .screen-private-notes .pn-box{padding:12px}
+#app.portal-phone-flow .screen-private-notes h1{font-size:25px}
+#app.portal-phone-flow .screen-private-notes h2{font-size:19px}
+#app.portal-phone-flow .screen-private-notes :is(label,#pnStatus,pre){font-size:16px}
+#app.portal-phone-flow .screen-private-notes .pn-row button{font-size:14px}
+</style>
+<script>
+let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null;
+const pnEl=id=>document.getElementById(id);
+const pnStates={queued:'準備待ち',preparing:'Zoom接続準備中',ready:'準備完了',start_requested:'録音開始を確認中',recording:'文字起こし中',stop_requested:'終了処理を確認中',processing:'文字起こし・要約を取得中',cancel_requested:'キャンセル処理中',completed:'保存済み',failed:'処理失敗',canceled:'キャンセル済み'};
+const pnActiveStates=new Set(['queued','preparing','ready','start_requested','recording','stop_requested','processing','cancel_requested']);
+function pnStatus(message){pnEl('pnStatus').textContent=String(message||'')}
+function pnClearDetail(){pnDetailData=null;pnEl('pnDetail').hidden=true;for(const id of ['pnDetailTitle','pnSummary','pnTranscript'])pnEl(id).textContent=''}
+function privateNotesLeave(){pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;}
+function privateNotesEnter(){
+ privateNotesLeave();
+ if(state.supportMode){pnStatus('代理ログイン中は本人専用の議事録を利用できません。');pnEl('pnPrepare').hidden=true;pnEl('pnImport').hidden=true;return;}
+ pnEl('pnPrepare').hidden=false;pnEl('pnImport').hidden=false;pnStatus('接続を確認中…');void pnLoad();pnTimer=setInterval(()=>{if(!pnBusy)void pnLoad();},5000);
+}
+function pnButton(label,handler){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',handler);return btn}
+async function pnLoad(){
+ const epoch=pnEpoch;if(state.currentScreen!=='private-notes'||state.supportMode)return;
+ try{
+  const data=await portalFetch('/api/private-notes');
+  if(epoch!==pnEpoch||state.currentScreen!=='private-notes')return;
+  const notes=Array.isArray(data.notes)?data.notes:[],active=notes.find(n=>pnActiveStates.has(n.status));
+  pnEl('pnPrepareBtn').disabled=pnBusy||!data.runner_online||!!active;
+  pnStatus(data.runner_online?'Zoom操作環境：接続中（録音は開始操作後に確認）':'Zoom操作環境：未接続。自動文字起こしはまだ利用できません。保存済み議事録の閲覧・手動保存は利用できます。');
+  pnEl('pnActive').textContent=active?active.title+'｜'+(pnStates[active.status]||active.status):'';
+  const actions=pnEl('pnActions');actions.replaceChildren();
+  if(active){
+    if(active.status==='ready'&&data.runner_online)actions.append(pnButton('録音を開始',()=>void pnAction(active.id,'start')),pnButton('キャンセル',()=>void pnAction(active.id,'cancel_ready')));
+    if(active.status==='recording')actions.append(pnButton('文字起こしを終了',()=>void pnAction(active.id,'stop')));
+    if(active.status==='queued')actions.append(pnButton('キャンセル',()=>void pnAction(active.id,'cancel')));
+  }
+  const root=pnEl('pnList');root.replaceChildren();
+  if(!notes.length){const p=document.createElement('p');p.textContent='保存された議事録はありません。';root.append(p)}
+  for(const n of notes){
+    const row=document.createElement('div');row.className='pn-row';
+    const info=document.createElement('div');info.className='pn-row-info';const title=document.createElement('strong');title.textContent=n.title;
+    const sub=document.createElement('small');sub.textContent=new Date(n.created_at).toLocaleString('ja-JP')+' ｜ '+(pnStates[n.status]||n.status)+(n.cleanup==='pending'?' ｜ Zoom側の削除待ち':'');
+    info.append(title,sub);row.append(info);
+    if(n.status==='completed')row.append(pnButton('開く',()=>void pnOpen(n.id)));
+    if(['failed','canceled'].includes(n.status)||(n.status==='completed'&&['done','imported'].includes(n.cleanup)))row.append(pnButton('削除',()=>{if(confirm('この議事録を削除しますか？'))void pnWrite('/api/private-notes/delete',{id:n.id},()=>{if(pnDetailData?.id===n.id)pnClearDetail()})}));
+    root.append(row);
+  }
+ }catch(e){if(epoch===pnEpoch){pnEl('pnPrepareBtn').disabled=true;pnStatus(e.message)}}
+}
+async function pnWrite(path,body,onSuccess){
+ if(pnBusy||state.supportMode)return;const epoch=pnEpoch;pnBusy=true;pnEl('pnPrepareBtn').disabled=true;
+ try{const data=await portalFetch(path,{method:'POST',body});if(epoch!==pnEpoch)return;onSuccess?.(data);await pnLoad();}
+ catch(e){if(epoch===pnEpoch){showToast(e.message);pnStatus(e.message)}}
+ finally{if(epoch===pnEpoch){pnBusy=false;void pnLoad()}}
+}
+function pnAction(id,action){return pnWrite('/api/private-notes/action',{id,action})}
+async function pnOpen(id){
+ const epoch=pnEpoch;try{const data=await portalFetch('/api/private-notes/detail?id='+encodeURIComponent(id));
+ if(epoch!==pnEpoch||data.note?.status!=='completed')return;pnDetailData=data.note;
+ pnEl('pnDetailTitle').textContent=data.note.title;pnEl('pnSummary').textContent=data.note.summary;pnEl('pnTranscript').textContent=data.note.transcript;pnEl('pnDetail').hidden=false;
+ }catch(e){if(epoch===pnEpoch)showToast(e.message)}
+}
+function pnText(){const n=pnDetailData;return n?n.title+'\n'+new Date(n.created_at).toLocaleString('ja-JP')+'\n\n【要約】\n'+n.summary+'\n\n【文字起こし】\n'+n.transcript:''}
+document.addEventListener('DOMContentLoaded',()=>{
+ pnEl('pnPrepare').addEventListener('submit',e=>{e.preventDefault();void pnWrite('/api/private-notes/prepare',{title:pnEl('pnTitle').value,meeting_url:pnEl('pnUrl').value,consent:pnEl('pnConsent').checked},()=>e.target.reset())});
+ pnEl('pnImport').addEventListener('submit',e=>{e.preventDefault();void pnWrite('/api/private-notes/import',{title:pnEl('pnImportTitle').value,transcript:pnEl('pnImportTranscript').value,summary:pnEl('pnImportSummary').value},()=>e.target.reset())});
+ pnEl('pnRefresh').addEventListener('click',()=>void pnLoad());
+ pnEl('pnCloseDetail').addEventListener('click',pnClearDetail);
+ pnEl('pnDownload').addEventListener('click',()=>{if(!pnDetailData)return;const u=URL.createObjectURL(new Blob(['\uFEFF'+pnText()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=pnDetailData.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
+ pnEl('pnCopy').addEventListener('click',async()=>{if(!pnDetailData)return;try{await navigator.clipboard.writeText(pnText());showToast('コピーしました')}catch{showToast('コピーに失敗しました。TXT保存をご利用ください。')}});
+});
+</script>
 </body>
 </html>
