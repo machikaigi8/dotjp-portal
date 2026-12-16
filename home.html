@@ -8481,8 +8481,8 @@ line-height: 1.5 !important;
                 <form id="pnPrepare">
                   <label>会議名（任意）<input id="pnTitle" maxlength="160" placeholder="未入力の場合は日時から自動生成"></label>
                   <p class="pn-capture-hint">PCから流れる音声（Zoom・Teams・ブラウザなど）と自分のマイク音声を同時に取得します。会議URLは不要です。許可画面では「画面全体」を選び、システム音声の共有をオンにしてください。映像は保存・送信しません。通知音や音楽など、会議以外のPC音声も取得されるためご注意ください。</p>
-                  <label class="pn-consent"><input id="pnConsent" type="checkbox" required>参加者に文字起こしを告知し、必要な同意を得ました。</label>
-                  <button id="pnPrepareBtn" type="submit" disabled>文字起こしを開始する</button>
+                  <p id="pnConsentNotice" class="pn-capture-hint">参加者への告知と必要な同意を済ませてから開始してください。開始ボタンで確認します。</p>
+                  <button id="pnPrepareBtn" type="submit" aria-describedby="pnConsentNotice" disabled>文字起こしを開始する</button>
                   <p class="pn-capture-hint">録音中はポータルのタブを閉じないでください。PC版Chrome・Edge推奨。</p>
                 </form>
                 <p id="pnActive" role="status"></p>
@@ -21334,7 +21334,7 @@ async function pnDrainCapture(c){
   try{await c.draining}finally{c.draining=null;pnRenderCapture()}
 }
 async function pnStartCapture(){
-  if(pnCapture||pnBusy||state.supportMode||!pnAiAvailable||!pnCaptureSupported()||!pnEl('pnConsent').checked)return;
+  if(pnCapture||pnBusy||state.supportMode||!pnAiAvailable||!pnCaptureSupported())return;
   const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
   try{
     c.display=await navigator.mediaDevices.getDisplayMedia({
