@@ -8480,7 +8480,7 @@ line-height: 1.5 !important;
                 <h2>新しい文字起こし</h2>
                 <form id="pnPrepare">
                   <label>会議名（任意）<input id="pnTitle" maxlength="160" placeholder="未入力の場合は日時から自動生成"></label>
-                  <p class="pn-capture-hint">URLは不要です。会議中のタブ（または音声共有対応の画面）を選択し、音声の共有とマイクの利用を許可してください。映像は保存・送信しません。</p>
+                  <p class="pn-capture-hint">PCから流れる音声（Zoom・Teams・ブラウザなど）と自分のマイク音声を同時に取得します。会議URLは不要です。許可画面では「画面全体」を選び、システム音声の共有をオンにしてください。映像は保存・送信しません。通知音や音楽など、会議以外のPC音声も取得されるためご注意ください。</p>
                   <label class="pn-consent"><input id="pnConsent" type="checkbox" required>参加者に文字起こしを告知し、必要な同意を得ました。</label>
                   <button id="pnPrepareBtn" type="submit" disabled>文字起こしを開始する</button>
                   <p class="pn-capture-hint">録音中はポータルのタブを閉じないでください。PC版Chrome・Edge推奨。</p>
@@ -21252,7 +21252,7 @@ async function pnLoad(){
   const notes=Array.isArray(data.notes)?data.notes:[],active=notes.find(n=>pnActiveStates.has(n.status));
   pnAiAvailable=data.browser_ai===true;
   pnEl('pnPrepareBtn').disabled=pnBusy||!!pnCapture||!pnAiAvailable||!!active||!pnCaptureSupported();
-  if(!pnCapture)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':'会議URLは不要です。参加者の同意を確認し、音声共有を許可して開始してください。');
+  if(!pnCapture)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':'PCの出力音声とマイクを取得します。「画面全体」のシステム音声共有を許可してください。');
   pnEl('pnActive').textContent=active?active.title+'｜'+(pnStates[active.status]||active.status):'';
   const actions=pnEl('pnActions');actions.replaceChildren();
   if(pnCapture){pnRenderCapture();}
@@ -21291,14 +21291,19 @@ async function pnOpen(id){
  }catch(e){if(epoch===pnEpoch)showToast(e.message)}
 }
 
+function pnRequireSystemAudio(stream){
+  const surface=stream.getVideoTracks()[0]?.getSettings?.().displaySurface;
+  if(surface!=='monitor')throw Error('PC全体の音声を取得するため、「画面全体」を選択してください。タブ・ウィンドウ単位の共有では開始しません。');
+  if(!stream.getAudioTracks().some(t=>t.readyState==='live'))throw Error('システム音声が共有されていません。「画面全体」でシステム音声の共有をオンにしてください。項目がない場合はWindows版Chrome・Edgeなど、PC音声共有に対応する環境をご利用ください。');
+}
 function pnCaptureSupported(){return !!(navigator.mediaDevices?.getDisplayMedia&&navigator.mediaDevices?.getUserMedia&&(window.AudioContext||window.webkitAudioContext)&&window.crypto?.randomUUID)}
 function pnBrowserPost(route,body){return portalFetch('/api/private-notes/browser/'+route,{method:'POST',body,timeoutMs:route==='summarize'?180000:90000})}
 function pnCaptureCheck(c){if(pnCapture!==c||state.supportMode||sessionStorage.getItem('dotjp_access_token')!==c.token)throw Error('ログイン状態が変わりました。録音を終了してください。')}
 function pnRenderCapture(){
   const c=pnCapture;if(!c)return;const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
-  pnEl('pnActive').textContent=(c.title||'新しい議事録')+' ｜ '+(c.stopping?'保存処理中':c.started?'録音中':'音声共有の許可待ち')+' ｜ 処理済み '+c.done+' / '+c.seq+' 区間';
+  pnEl('pnActive').textContent=(c.title||'新しい議事録')+' ｜ '+(c.stopping?'保存処理中':c.started?'録音中':'PC音声・マイクの許可待ち')+' ｜ 処理済み '+c.done+' / '+c.seq+' 区間';
   if(c.error)pnStatus(c.error+' 未処理の音声はこのタブ内に保持しています。');
-  else if(c.started)pnStatus(c.stopping?'文字起こしを保存しています。':'録音中。会議終了時に「終了して保存」を押してください。');
+  else if(c.started)pnStatus(c.stopping?'文字起こしを保存しています。':'PCの出力音声とマイクを取得中。会議終了時に「終了して保存」を押してください。');
   if(c.started&&!c.stopping)root.append(pnButton('終了して保存',()=>void pnStopCapture(c)));
   if(c.stopping&&c.error&&!c.finishing)root.append(pnButton('保存を再試行',()=>void pnStopCapture(c)));
   if(c.started&&!c.finishing&&!c.canceling)root.append(pnButton('録音を破棄',()=>{if(confirm('録音と途中の文字起こしを破棄しますか？'))void pnCancelCapture(c)}));
@@ -21332,8 +21337,11 @@ async function pnStartCapture(){
   if(pnCapture||pnBusy||state.supportMode||!pnAiAvailable||!pnCaptureSupported()||!pnEl('pnConsent').checked)return;
   const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
   try{
-    c.display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'});pnCaptureCheck(c);
-    if(!c.display.getAudioTracks().length)throw Error('会議の音声が共有されていません。音声共有を有効にして、もう一度開始してください。');
+    c.display=await navigator.mediaDevices.getDisplayMedia({
+      video:{displaySurface:'monitor'},audio:true,systemAudio:'include',monitorTypeSurfaces:'include',surfaceSwitching:'exclude',preferCurrentTab:false
+    });pnCaptureCheck(c);
+    pnRequireSystemAudio(c.display);
+    pnStatus('PCの出力音声を取得しました。続いてマイクの使用を許可してください。');
     c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});pnCaptureCheck(c);
     if(c.display.getTracks().some(t=>t.readyState!=='live')||!c.mic.getAudioTracks().some(t=>t.readyState==='live'))throw Error('音声共有が終了しました。');
     c.context=new (window.AudioContext||window.webkitAudioContext)();await c.context.resume();
