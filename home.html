@@ -8480,8 +8480,7 @@ line-height: 1.5 !important;
                 <h2>新しい文字起こし</h2>
                 <form id="pnPrepare">
                   <label>会議名（任意）<input id="pnTitle" maxlength="160" placeholder="未入力の場合は日時から自動生成"></label>
-                  <label>音声の取得方法<select id="pnAudioMode"><option value="stereo">PC音声＋マイク（画面共有なし）</option><option value="display">PC音声＋マイク（画面共有方式）</option></select></label>
-                  <p id="pnAudioHelp" class="pn-capture-hint">Windowsのステレオ ミキサーを使い、通常のマイク許可で録音します。初回はWindowsでステレオ ミキサーを有効にし、既定の入力はマイクにしてください。</p>
+                  <p class="pn-capture-hint">許可画面で「画面全体」を選び、システム オーディオの共有をオンにしてください。PCの音声とマイクを取得します。</p>
                   <p class="pn-capture-hint">会議URLは不要です。映像は保存・送信しません。通知音や音楽など、会議以外のPC音声も取得されるためご注意ください。</p>
                   <p id="pnConsentNotice" class="pn-capture-hint">参加者への告知と必要な同意を済ませてから開始してください。開始ボタンで確認します。</p>
                   <button id="pnPrepareBtn" type="submit" aria-describedby="pnConsentNotice" disabled>文字起こしを開始する</button>
@@ -21206,7 +21205,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 .screen-private-notes .pn-consent{display:flex;align-items:flex-start;font-size:16px;gap:8px}
 .screen-private-notes .pn-consent input{flex:none;margin-top:5px}
 .screen-private-notes .pn-capture-hint{margin:0;font-size:16px;color:#475569;line-height:1.6}
-.screen-private-notes #pnAudioMode{width:100%;padding:10px 12px;border:1px solid #b8c4d3;border-radius:4px;background:white;font:inherit;color:#24364c;}
 .screen-private-notes button:not([data-common-back]){border:0;border-radius:5px;background:#286ab8;color:white;padding:10px 14px;font:inherit;cursor:pointer;min-height:44px}
 .screen-private-notes button:disabled{opacity:.5;cursor:not-allowed}
 .screen-private-notes #pnActive{font-size:17px;overflow-wrap:anywhere}
@@ -21236,7 +21234,7 @@ const pnStates={queued:'準備待ち',preparing:'Zoom接続準備中',ready:'準
 const pnActiveStates=new Set(['queued','preparing','ready','start_requested','recording','stop_requested','processing','cancel_requested']);
 function pnStatus(message){pnEl('pnStatus').textContent=String(message||'')}
 function pnClearDetail(){pnEl('pnRetrySummary').hidden=true;pnDetailData=null;pnEl('pnDetail').hidden=true;for(const id of ['pnDetailTitle','pnSummary','pnTranscript'])pnEl(id).textContent=''}
-function privateNotesLeave(){pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;pnUpdateAudioHelp();}
+function privateNotesLeave(){pnEpoch++;clearInterval(pnTimer);pnTimer=null;pnBusy=false;pnClearDetail();pnEl('pnList').replaceChildren();pnEl('pnActions').replaceChildren();pnEl('pnActive').textContent='';pnEl('pnPrepare').reset();pnEl('pnImport').reset();pnEl('pnPrepareBtn').disabled=true;}
 function privateNotesEnter(){
  privateNotesLeave();
  const library=state.currentScreen==='private-notes-library';
@@ -21254,9 +21252,8 @@ async function pnLoad(){
   if(epoch!==pnEpoch||!pnIsScreen(state.currentScreen)||state.supportMode)return;
   const notes=Array.isArray(data.notes)?data.notes:[],active=notes.find(n=>pnActiveStates.has(n.status));
   pnAiAvailable=data.browser_ai===true;
-  pnEl('pnAudioMode').disabled=!!pnCapture;
   pnEl('pnPrepareBtn').disabled=pnBusy||!!pnCapture||!pnAiAvailable||!!active||!pnCaptureSupported();
-  if(!pnCapture)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':pnAudioMode()==='stereo'?'ステレオ ミキサーとマイクを取得します。画面共有は使用しません。':'PCの出力音声とマイクを取得します。「画面全体」のシステム音声共有を許可してください。');
+  if(!pnCapture)pnStatus(!pnAiAvailable?'Workers AIが未接続です。保存済み議事録の閲覧・手動保存は利用できます。':!pnCaptureSupported()&&state.currentScreen==='private-notes'?'この端末では会議音声の共有に対応していません。PC版Chrome・Edgeをお試しください。':'PCの出力音声とマイクを取得します。「画面全体」のシステム音声共有を許可してください。');
   pnEl('pnActive').textContent=active?active.title+'｜'+(pnStates[active.status]||active.status):'';
   const actions=pnEl('pnActions');actions.replaceChildren();
   if(pnCapture){pnRenderCapture();}
@@ -21300,32 +21297,11 @@ function pnRequireSystemAudio(stream){
   if(surface!=='monitor')throw Error('PC全体の音声を取得するため、「画面全体」を選択してください。タブ・ウィンドウ単位の共有では開始しません。');
   if(!stream.getAudioTracks().some(t=>t.readyState==='live'))throw Error('システム音声が共有されていません。「画面全体」でシステム音声の共有をオンにしてください。項目がない場合はWindows版Chrome・Edgeなど、PC音声共有に対応する環境をご利用ください。');
 }
-function pnAudioMode(){return pnEl('pnAudioMode')?.value==='display'?'display':'stereo'}
-function pnUpdateAudioHelp(){
-  pnEl('pnAudioHelp').textContent=pnAudioMode()==='stereo'?'Windowsのステレオ ミキサーを使い、通常のマイク許可で録音します。初回はWindowsでステレオ ミキサーを有効にし、既定の入力はマイクにしてください。ステレオ ミキサーがないPCではこの方式は利用できません。':'許可画面で「画面全体」を選び、システム オーディオを共有してください。映像は送信・保存しません。';
-}
-function pnIsStereoInput(label){return /stereo[\s_-]*mix|ステレオ[\s・_-]*ミキ[サシ]ー|what\s*u\s*hear|wave\s*out\s*mix/i.test(String(label||''))}
-function pnFindStereoInput(devices){return devices.find(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications'&&pnIsStereoInput(d.label))}
-function pnCaptureSupported(){const m=navigator.mediaDevices;return !!(m?.getUserMedia&&(pnAudioMode()==='display'?m.getDisplayMedia:m.enumerateDevices)&&(window.AudioContext||window.webkitAudioContext)&&window.crypto?.randomUUID)}
-async function pnOpenStereoInputs(c){
-  c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
-  pnCaptureCheck(c);
-  const mic=c.mic.getAudioTracks()[0];
-  if(!mic||mic.readyState!=='live')throw Error('マイクを取得できませんでした。');
-  const devices=await navigator.mediaDevices.enumerateDevices();pnCaptureCheck(c);
-  const stereo=pnFindStereoInput(devices);
-  if(!stereo)throw Error('ステレオ ミキサーが見つかりません。Windowsのサウンド設定で有効にしてください。非対応の場合は取得方法から画面共有方式を選べます。');
-  if(pnIsStereoInput(mic.label)||mic.getSettings?.().deviceId===stereo.deviceId)throw Error('既定の入力がステレオ ミキサーになっています。Windowsまたはブラウザで通常のマイクを既定にしてください。');
-  c.display=await navigator.mediaDevices.getUserMedia({video:false,audio:{deviceId:{exact:stereo.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  pnCaptureCheck(c);
-  const loop=c.display.getAudioTracks()[0];
-  if(!loop||loop.readyState!=='live'||!pnIsStereoInput(loop.label))throw Error('ステレオ ミキサーの音声を取得できませんでした。');
-}
+function pnCaptureSupported(){const m=navigator.mediaDevices;return !!(m?.getUserMedia&&m.getDisplayMedia&&(window.AudioContext||window.webkitAudioContext)&&window.crypto?.randomUUID)}
 function pnBrowserPost(route,body){return portalFetch('/api/private-notes/browser/'+route,{method:'POST',body,timeoutMs:route==='summarize'?180000:90000})}
 function pnCaptureCheck(c){if(pnCapture!==c||state.supportMode||sessionStorage.getItem('dotjp_access_token')!==c.token)throw Error('ログイン状態が変わりました。録音を終了してください。')}
 function pnRenderCapture(){
   const c=pnCapture;if(!c)return;const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
-  pnEl('pnAudioMode').disabled=true;
   pnEl('pnActive').textContent=(c.title||'新しい議事録')+' ｜ '+(c.stopping?'保存処理中':c.started?'録音中':'PC音声・マイクの許可待ち')+' ｜ 処理済み '+c.done+' / '+c.seq+' 区間';
   if(c.error)pnStatus(c.error+' 未処理の音声はこのタブ内に保持しています。');
   else if(c.started)pnStatus(c.stopping?'文字起こしを保存しています。':'PCの出力音声とマイクを取得中。会議終了時に「終了して保存」を押してください。');
@@ -21360,18 +21336,14 @@ async function pnDrainCapture(c){
 }
 async function pnStartCapture(){
   if(pnCapture||pnBusy||state.supportMode||!pnAiAvailable||!pnCaptureSupported())return;
-  const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),mode:pnAudioMode(),queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
+  const c={id:crypto.randomUUID(),token:sessionStorage.getItem('dotjp_access_token'),title:pnEl('pnTitle').value.trim(),queue:[],samples:[],seq:0,done:0,phase:0,sum:0,count:0,nodes:[],started:false,stopping:false,finishing:false,error:''};pnCapture=c;pnRenderCapture();
   try{
-    if(c.mode==='stereo'){
-      await pnOpenStereoInputs(c);
-    }else{
-      c.display=await navigator.mediaDevices.getDisplayMedia({
-        video:{displaySurface:'monitor'},audio:true,systemAudio:'include',monitorTypeSurfaces:'include',surfaceSwitching:'exclude',preferCurrentTab:false
-      });pnCaptureCheck(c);
-      pnRequireSystemAudio(c.display);
-      pnStatus('PCの出力音声を取得しました。続いてマイクの使用を許可してください。');
-      c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});pnCaptureCheck(c);
-    }
+    c.display=await navigator.mediaDevices.getDisplayMedia({
+      video:{displaySurface:'monitor'},audio:true,systemAudio:'include',monitorTypeSurfaces:'include',surfaceSwitching:'exclude',preferCurrentTab:false
+    });pnCaptureCheck(c);
+    pnRequireSystemAudio(c.display);
+    pnStatus('PCの出力音声を取得しました。続いてマイクの使用を許可してください。');
+    c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});pnCaptureCheck(c);
     if(c.display.getTracks().some(t=>t.readyState!=='live')||!c.mic.getAudioTracks().some(t=>t.readyState==='live'))throw Error('音声共有が終了しました。');
     c.context=new (window.AudioContext||window.webkitAudioContext)();await c.context.resume();
     if(c.context.state!=='running')throw Error('音声の取得を開始できませんでした。');
@@ -21406,7 +21378,7 @@ async function pnStopCapture(c){
     pnCaptureCheck(c);if(c.draining)await c.draining;if(c.queue.length){c.error='';await pnDrainCapture(c);}
     if(c.queue.length)throw Error(c.error||'未処理の音声があります。');if(!c.seq)throw Error('保存できる音声がありません。録音を破棄してください。');
     await pnBrowserPost('finish',{id:c.id,expected:c.seq});
-    pnCapture=null;pnEl('pnPrepare').reset();pnUpdateAudioHelp();showToast('文字起こしを保存しました');await pnLoad();
+    pnCapture=null;pnEl('pnPrepare').reset();showToast('文字起こしを保存しました');await pnLoad();
     if(sessionStorage.getItem('dotjp_access_token')===c.token&&!state.supportMode)try{await pnBrowserPost('summarize',{id:c.id});showToast('要約も保存しました');}catch{showToast('文字起こしは保存済みです。要約は保存した議事録から再試行できます。');}
   }catch(e){c.error=e.message||'保存に失敗しました。';}
   finally{c.finishing=false;if(pnCapture===c)pnRenderCapture();}
@@ -21426,7 +21398,6 @@ window.addEventListener('pagehide',()=>{if(pnCapture)pnReleaseCapture(pnCapture)
 
 function pnText(){const n=pnDetailData;return n?n.title+'\n'+new Date(n.created_at).toLocaleString('ja-JP')+'\n\n【要約】\n'+n.summary+'\n\n【文字起こし】\n'+n.transcript:''}
 document.addEventListener('DOMContentLoaded',()=>{
- pnEl('pnAudioMode').addEventListener('change',()=>{pnUpdateAudioHelp();void pnLoad()});
  pnEl('pnPrepare').addEventListener('submit',e=>{e.preventDefault();void pnStartCapture()});
   pnEl('pnRetrySummary').addEventListener('click',async()=>{const id=pnDetailData?.id;if(!id)return;const btn=pnEl('pnRetrySummary');btn.disabled=true;try{await pnBrowserPost('summarize',{id});if(pnDetailData?.id===id)await pnOpen(id);}catch(e){showToast(e.message)}finally{btn.disabled=false}});
  pnEl('pnImport').addEventListener('submit',e=>{e.preventDefault();void pnWrite('/api/private-notes/import',{title:pnEl('pnImportTitle').value,transcript:pnEl('pnImportTranscript').value,summary:pnEl('pnImportSummary').value},()=>e.target.reset())});
