@@ -8478,6 +8478,14 @@ line-height: 1.5 !important;
             <div class="pn-layout">
               <section class="pn-box" id="pnCreateBox">
                 <h2>新しい文字起こし</h2>
+                <div id="pnExtPilot">
+                  <p id="pnExtStatus" role="status">Edgeの拡張機能の接続を確認中…</p>
+                  <button type="button" id="pnExtStart" disabled>録音を開始（Zoom My Notes）</button>
+                  <button type="button" id="pnExtCheck">拡張機能の接続を確認</button>
+                  <p class="pn-capture-hint">PC試作：ログイン済みの本人のZoomを使用します。初回はZoomで音声共有の許可が必要です。</p>
+                </div>
+                <details class="pn-import">
+                  <summary>Zoomを手動で開く・連携</summary>
                 <form id="pnPrepare">
                   <p id="pnZoomStatus" role="status">Zoom My Notesの接続を確認中…</p>
                   <div class="pn-detail-actions"><button id="pnZoomConnect" type="button" disabled>Zoomと連携</button><button id="pnZoomCheck" type="button">接続を確認</button><button id="pnZoomDisconnect" type="button" hidden>連携解除</button></div>
@@ -8490,6 +8498,7 @@ line-height: 1.5 !important;
                   <button id="pnZoomMore" type="button" hidden>次の50件</button>
                   <button id="pnZoomImport" type="button" disabled>要約・文字起こしを取得して保存</button>
                 </form>
+                </details>
                 <p class="pn-capture-hint">処理状況はポップアウトに表示されます。閉じても取得処理は続きます。</p>
                 <details class="pn-import">
                   <summary>既存の文字起こし・要約を保存</summary>
@@ -21275,7 +21284,7 @@ function privateNotesEnter(){
  pnEl('pnCreateBox').hidden=library||state.supportMode;
  pnEl('pnLibraryBox').hidden=!library||state.supportMode;
  if(state.supportMode){pnResetPopup();pnZoomClear();pnStatus('代理ログイン中は本人専用の議事録を利用できません。');pnEl('pnPrepare').hidden=true;pnEl('pnImport').hidden=true;return;}
- pnEl('pnPrepare').hidden=false;pnEl('pnImport').hidden=false;pnStatus('接続を確認中…');void pnLoad();if(!library)void pnZoomCheck();pnTimer=setInterval(()=>{if(!pnBusy)void pnLoad();},5000);
+ pnEl('pnPrepare').hidden=false;pnEl('pnImport').hidden=false;pnStatus('接続を確認中…');void pnLoad();if(!library){void pnZoomCheck();void pnExtCheck();}pnTimer=setInterval(()=>{if(!pnBusy)void pnLoad();},5000);
 }
 function pnButton(label,handler){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',handler);return btn}
 async function pnLoad(){
@@ -21289,7 +21298,7 @@ async function pnLoad(){
   if(!pnCapture&&!pnCreatedData)pnStatus('Zoom My Notesで作成した議事録を本人専用領域へ保存します。');
   if(!pnCapture&&active&&!pnCreatedData){pnPopupMeeting=active.title;pnBindPopup();pnShowProgress('処理状況',active.title+'｜'+(pnStates[active.status]||active.status),active.capture_mode==='browser'?'途中までの文字起こしを保存、または破棄できます。':'処理状態を確認しています。');}
   else if(!pnCapture&&!pnPopupToken){pnClearProgress();}
-  const actions=pnEl('pnActions');actions.replaceChildren();
+  const actions=pnEl('pnActions');if(!pnCapture?.extension)actions.replaceChildren();
   if(pnCapture){pnRenderCapture();}
   else if(active?.capture_mode==='browser'){
     actions.append(pnButton('途中までの議事録を保存',()=>{if(confirm('未送信の音声は復元できません。処理済み部分を保存しますか？'))void pnRecover(active.id)}),pnButton('録音を破棄',()=>{if(confirm('保存途中の議事録を破棄しますか？'))void pnWrite('/api/private-notes/browser/cancel',{id:active.id})}));
@@ -21376,7 +21385,7 @@ function pnClearCreated(){
 function pnCanShowCapture(c){return pnCapture===c&&pnPopupAuthorized()&&pnPopupToken===c.token;}
 function pnStage(c,stage){c.stage=stage;pnRenderCapture();}
 function pnRenderCapture(){
-  const c=pnCapture;if(!c||!pnCanShowCapture(c))return;const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
+  const c=pnCapture;if(!c||!pnCanShowCapture(c))return;if(c.extension){pnExtRender(c);return;}const root=pnEl('pnActions');root.replaceChildren();pnEl('pnPrepareBtn').disabled=true;
   if(c.zoom){pnPopupMeeting=c.title;pnEl('pnPopupTitle').textContent='Zoom My Notes';pnShowProgress(c.error?'取得できませんでした':c.stage||'Zoom My Notesから取得中',c.error||'Zoomで作成された文字起こし・要約を確認しています。','My Notesで録音を終了し、自動要約を有効にしてください。');root.append(pnButton('取得を中止',()=>pnZoomCancel(c)));pnSyncPopup();return;}
   const titles={display:'1 / 6　PC音声の許可',mic:'2 / 6　マイクの許可',setup:'3 / 6　録音の準備',recording:'4 / 6　録音・文字起こし',drain:'4 / 6　残りの文字起こし',finish:'5 / 6　文字起こしの保存',summarize:'6 / 6　AI要約の作成',detail:'6 / 6　保存結果の取得',cancel:'録音の破棄'};
   const messages={display:'画面全体とシステム音声の共有を許可してください。',mic:'マイクの使用を許可してください。',setup:'PC音声とマイクを合成し、保存先を準備しています。',recording:c.chunkSending?'録音を続けながら、取得済み音声をAIで文字起こししています。':'PC音声とマイクを録音しています。音声は20秒ごとに文字起こしへ送ります。',drain:c.chunkSending?'残りの音声をAIで文字起こししています。':'残りの音声の処理を確認しています。',finish:'文字起こしを結合し、本人専用の議事録として保存しています。',summarize:'AIが会議内容を整理し、決定事項やTODOなどの要約を作成しています。',detail:'保存された議事録と要約を読み込んでいます。',cancel:'録音データと途中の文字起こしを破棄しています。'};
@@ -21526,6 +21535,7 @@ function pnZoomClear(){pnZoomOwnerToken=null;pnZoomConnected=false;pnZoomConfigu
 function pnZoomOwner(){return !state.supportMode&&!portalSupportToken()&&!!pnZoomOwnerToken&&pnZoomOwnerToken===sessionStorage.getItem('dotjp_access_token')}
 function pnZoomMayOpen(){return !!sessionStorage.getItem('dotjp_access_token')&&!!state.user?.email&&!state.supportMode&&!portalSupportToken()&&!pnCapture;}
 function pnZoomButtons(){
+ pnExtButtons();
  const allowed=pnZoomOwner(),busy=pnZoomBusy||pnZoomChecking||!!pnCapture;
  const check=pnEl('pnZoomCheck');check.disabled=state.supportMode||!!portalSupportToken()||!sessionStorage.getItem('dotjp_access_token')||busy;check.textContent=pnZoomChecking?'確認中…':'接続を確認';
  pnEl('pnZoomConnect').disabled=!allowed||!pnZoomConfigured||busy;pnEl('pnZoomConnect').textContent=pnZoomConnected?'Zoomを再連携':'Zoomと連携';
@@ -21589,8 +21599,119 @@ async function pnZoomImport(){
  }catch(e){if(pnCapture===c&&pnCanShowCapture(c)){pnShowProgress('取得を中断',e.message||'取得に失敗しました。','My Notesで要約を確認してから、再度取得してください。');pnEl('pnActions').replaceChildren();pnEl('pnPopup').hidden=false;pnSyncPopup();}}
  finally{if(pnCapture===c){pnCapture=null;pnEl('pnActions').replaceChildren();pnZoomButtons();void pnLoad();}}
 }
+
+let pnExtAvailable=false,pnExtChecking=false,pnExtOccupied=false,pnExtToken=null;
+const pnExtOwner=()=>!state.supportMode&&!portalSupportToken()&&!!sessionStorage.getItem('dotjp_access_token');
+function pnExtCall(action,jobId='',extra={}){
+ return new Promise((resolve,reject)=>{
+  const requestId=crypto.randomUUID();
+  const finish=()=>{clearTimeout(timer);window.removeEventListener('message',receive);};
+  const receive=e=>{if(e.source!==window||e.origin!==location.origin||e.data?.source!=='dotjp-zoom-pilot-extension'||e.data.requestId!==requestId)return;finish();const d=e.data.result;if(d?.ok)resolve(d);else reject(Error(d?.message||'拡張機能の応答を確認できませんでした。'));};
+  const timer=setTimeout(()=>{finish();reject(Error('拡張機能から応答がありません。Edgeの拡張機能とZoom画面を確認してください。'));},action==='ping'?1800:18000);
+  window.addEventListener('message',receive);
+  window.postMessage({source:'dotjp-zoom-pilot-page',requestId,action,jobId,...extra},location.origin);
+ });
+}
+function pnExtButtons(){
+ const enabled=pnExtOwner()&&pnExtToken===sessionStorage.getItem('dotjp_access_token');
+ pnEl('pnExtStart').disabled=!enabled||!pnExtAvailable||pnExtChecking||pnExtOccupied||!!pnCapture||pnZoomBusy;
+ pnEl('pnExtCheck').disabled=!pnExtOwner()||pnExtChecking||!!pnCapture;
+ pnEl('pnExtCheck').textContent=pnExtChecking?'確認中…':'拡張機能の接続を確認';
+}
+async function pnExtCheck(){
+ if(!pnExtOwner()||pnExtChecking||pnCapture)return;
+ const token=sessionStorage.getItem('dotjp_access_token');pnExtToken=token;pnExtChecking=true;pnExtAvailable=false;pnExtOccupied=false;pnExtButtons();
+ const msg=pnEl('pnExtStatus');msg.textContent='Edgeの拡張機能に接続しています…';
+ try{const d=await pnExtCall('ping');if(!pnExtOwner()||token!==sessionStorage.getItem('dotjp_access_token'))return;
+  if(d.version!=='0.1.0')throw Error('拡張機能を最新版に更新してください。');
+  pnExtAvailable=true;pnExtOccupied=!!d.active;msg.textContent=d.active?'別のZoom処理が実行中です。Edgeの拡張機能の管理画面から確認してください。':'拡張機能に接続済み。Zoomのログイン・音声共有は開始時に確認します。';
+ }catch(e){if(pnExtOwner()&&token===sessionStorage.getItem('dotjp_access_token'))msg.textContent='試作の拡張機能が未接続です。インストール後、ページを更新してください。';}
+ finally{pnExtChecking=false;pnExtButtons();}
+}
+function pnExtSet(c,phase,message){if(!pnCanShowCapture(c))return;c.phase=phase;c.message=message;c.dirty=true;pnExtRender(c);}
+function pnExtRender(c){
+ if(!pnCanShowCapture(c))return;
+ const root=pnEl('pnActions');
+ if(!c.dirty&&root.dataset.pnExtJob===c.jobId&&root.childElementCount)return;
+ c.dirty=false;root.replaceChildren();root.dataset.pnExtJob=c.jobId;
+ pnPopupMeeting=c.draft.title||'新しい議事録';pnEl('pnPopupTitle').textContent='Zoom My Notes';
+ const labels={opening:'Zoomを開いています',start_sent:'開始命令送信済み',manual_start:'Zoomで開始を確認',ending:'終了処理を確認中',end_sent:'終了命令送信済み',manual_end:'Zoomで終了を確認',draft:'取得した内容を確認',saving:'本人専用領域に保存中',uncertain:'保存状態を確認',unknown:'Zoomの状態を確認'};
+ pnShowProgress(labels[c.phase]||'Zoom My Notes',c.message||'Zoomを確認しています。','音声の取得・文字起こし・要約を行うのはZoomです。録音中はZoomのタブを閉じないでください。');
+ if(c.working)return;
+ const group=document.createElement('div');group.className='pn-detail-actions';root.append(group);
+ group.append(pnButton('Zoomを表示',()=>void pnExtOperation(c,'focus')));
+ if(c.phase!=='draft'&&c.phase!=='uncertain'){
+  group.append(pnButton('録音を終了',()=>{if(confirm('今回のMy Notesを終了しますか？表示中のノートが今回のものか確認してください。'))void pnExtOperation(c,'stop',{verifyNote:true});}));
+  group.append(pnButton('終了済み・結果を取得',()=>{if(confirm('Zoomで録音を終了し、今回のノートの要約・文字起こしが完成したことを確認しましたか？'))void pnExtOperation(c,'collect',{verifyNote:true});}));
+  group.append(pnButton('結果を手動入力',()=>{if(confirm('Zoomで録音を終了し、今回のノートが完成したことを確認しましたか？'))pnExtSet(c,'draft','Zoomの文字起こし・要約を貼り付けてください。');}));
+ }
+ if(c.phase==='draft'){
+  const form=document.createElement('form');form.style.cssText='width:100%;display:grid;gap:8px';
+  for(const [key,label,rows] of [['title','会議名（任意）',0],['summary','Zoomの要約',4],['transcript','Zoomの文字起こし',5]]){
+   const lab=document.createElement('label');lab.textContent=label;
+   const field=document.createElement(rows?'textarea':'input');field.value=c.draft[key];field.required=!!rows;if(rows)field.rows=rows;else field.maxLength=160;
+   field.addEventListener('input',()=>{c.draft[key]=field.value;});lab.append(field);form.append(lab);
+  }
+  const save=document.createElement('button');save.type='submit';save.textContent='確認して本人専用領域へ保存';form.append(save);form.addEventListener('submit',e=>{e.preventDefault();void pnExtSave(c);});root.append(form);
+  group.append(pnButton('Zoomから再取得',()=>{if(confirm('録音終了と、今回のノートが完成したことを確認しましたか？'))void pnExtOperation(c,'collect',{verifyNote:true});}));
+ }
+ if(['unknown','uncertain'].includes(c.phase))group.append(pnButton('ポータルの処理表示だけ閉じる',()=>{if(confirm('Zoomの録音は停止しません。録音状態は拡張機能で確認してください。')){pnResetPopup();pnZoomButtons();void pnExtCheck();void pnLoad();}}));
+ group.append(pnButton('録音終了済み・処理を解除',()=>{if(confirm('Zoomで録音を終了しましたか？未保存の内容はポータルには残りません。'))void pnExtOperation(c,'release',{verifyNote:true});}));
+ pnSyncPopup();
+}
+async function pnExtStart(){
+ if(!pnExtOwner()||!pnExtAvailable||pnExtChecking||pnExtOccupied||pnCapture||pnZoomBusy||pnExtToken!==sessionStorage.getItem('dotjp_access_token'))return;
+ if(!confirm('このPCでログイン済みの本人のZoomを使用します。今回の録音について参加者への告知と必要な同意を済ませましたか？'))return;
+ pnClearCreated();pnClearProgress();if(!pnBindPopup(true))return;
+ const c={extension:true,jobId:crypto.randomUUID(),id:'',token:pnPopupToken,phase:'opening',message:'Zoomをバックグラウンドタブで開いています。',draft:{title:'',summary:'',transcript:''},samples:[],queue:[],nodes:[],working:true,dirty:true};
+ pnCapture=c;pnZoomButtons();pnExtRender(c);
+ try{const d=await pnExtCall('start',c.jobId,{consent:true});pnCaptureCheck(c);c.working=false;pnExtSet(c,d.phase,d.message);void pnExtPoll(c);}
+ catch(e){if(pnCanShowCapture(c)){c.working=false;pnExtSet(c,'unknown',e.message+' ZoomやEdgeの拡張機能を開いて確認してください。');}}
+}
+async function pnExtPoll(c){
+ if(!pnCanShowCapture(c)||c.phase!=='opening')return;
+ try{const d=await pnExtCall('status',c.jobId);pnCaptureCheck(c);if(c.working||c.phase!=='opening')return;
+  if(d.phase!==c.phase||d.message!==c.message)pnExtSet(c,d.phase,d.message);
+  if(c.phase==='opening')setTimeout(()=>void pnExtPoll(c),1200);
+ }catch(e){if(pnCanShowCapture(c)&&c.phase==='opening'&&!c.working)pnExtSet(c,'unknown',e.message);}
+}
+async function pnExtOperation(c,action,extra={}){
+ if(!pnCanShowCapture(c)||c.working)return;
+ const phase=c.phase,message=c.message;
+ c.working=true;c.dirty=true;if(action==='stop'){c.phase='ending';c.message='Zoomへ終了命令を送っています。';}
+ pnExtRender(c);
+ try{const d=await pnExtCall(action,c.jobId,extra);pnCaptureCheck(c);c.working=false;
+  if(action==='release'){pnResetPopup();pnZoomButtons();void pnExtCheck();void pnLoad();return;}
+  if(action==='collect'){
+   c.draft={title:String(d.title||'').slice(0,160),summary:String(d.summary||''),transcript:String(d.transcript||'')};
+   pnExtSet(c,'draft','Zoomから取得しました。今回の議事録か確認して保存してください。');
+  }else if(action==='focus'){pnExtSet(c,phase,message);if(phase==='opening')void pnExtPoll(c);}
+  else pnExtSet(c,d.phase,d.message);
+ }catch(e){if(pnCanShowCapture(c)){c.working=false;pnExtSet(c,action==='collect'?'draft':action==='stop'?'manual_end':phase,e.message+(action==='collect'?' Zoomから手動で貼り付けることもできます。':''));if(action==='release')pnEl('pnProgressInfo').textContent='拡張機能のアイコンから状態を確認してください。';}}
+}
+async function pnExtSave(c){
+ if(!pnCanShowCapture(c)||c.working||c.phase!=='draft')return;
+ const body={title:c.draft.title.trim(),summary:c.draft.summary.trim(),transcript:c.draft.transcript.trim()};
+ const size=s=>new TextEncoder().encode(s).byteLength;
+ if(!body.summary||!body.transcript||body.title.length>160||size(body.summary)>150000||size(body.transcript)>900000||size(body.title)>640||size(JSON.stringify(body))>1500000){pnExtSet(c,'draft','文字起こしと要約を入力してください。長すぎる場合は分割してください。');return;}
+ if(!confirm('今回のZoomの議事録を、自分のポータルアカウントに保存しますか？'))return;
+ c.working=true;pnExtSet(c,'saving','Zoomの文字起こし・要約を保存しています。');
+ try{pnCaptureCheck(c);const d=await portalFetch('/api/private-notes/import',{method:'POST',body,timeoutMs:60000});pnCaptureCheck(c);
+  if(!d?.ok||!d.id)throw Error('保存結果を確認できませんでした。');
+  c.id=d.id;
+  let releaseError=false;
+  try{await pnExtCall('release',c.jobId,{verifyNote:true});}catch{releaseError=true;}
+  pnCaptureCheck(c);
+  try{await pnShowCreated(c);if(releaseError)pnEl('pnProgressInfo').textContent='保存済みです。Edgeの拡張機能で処理管理を解除してください。';}
+  catch{if(pnCanShowCapture(c)){pnShowProgress('保存完了','議事録は保存済みです。「保存した議事録」から確認してください。',releaseError?'Edgeの拡張機能で処理管理を解除してください。':'');pnEl('pnActions').replaceChildren();pnEl('pnPopup').hidden=false;pnSyncPopup();}}
+  if(pnCapture===c){pnCapture=null;pnZoomButtons();void pnExtCheck();void pnLoad();}
+ }catch(e){if(pnCanShowCapture(c)){c.working=false;pnExtSet(c,'uncertain','保存結果を確認できませんでした。重複保存を避けるため、保存した議事録一覧を確認してください。 '+e.message);}}
+}
+
 function pnText(){const n=pnDetailData;return n?n.title+'\n'+new Date(n.created_at).toLocaleString('ja-JP')+'\n\n【要約】\n'+n.summary+'\n\n【文字起こし】\n'+n.transcript:''}
 document.addEventListener('DOMContentLoaded',()=>{
+ pnEl('pnExtStart').addEventListener('click',()=>void pnExtStart());
+ pnEl('pnExtCheck').addEventListener('click',()=>void pnExtCheck());
  pnEl('pnPrepare').addEventListener('submit',e=>{
   e.preventDefault();if(!pnZoomMayOpen())return;
   if(!confirm('今回の録音について参加者への告知と必要な同意を済ませましたか？'))return;
