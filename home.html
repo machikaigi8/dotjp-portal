@@ -8482,9 +8482,9 @@ line-height: 1.5 !important;
                   <p id="pnZoomStatus" role="status">Zoom My Notesの接続を確認中…</p>
                   <div class="pn-detail-actions"><button id="pnZoomConnect" type="button" disabled>Zoomと連携</button><button id="pnZoomCheck" type="button">接続を確認</button><button id="pnZoomDisconnect" type="button" hidden>連携解除</button></div>
                   <input id="pnTitle" type="hidden">
-                  <p class="pn-capture-hint">音声取得・文字起こし・要約はZoom My Notesで行います。参加者への告知と必要な同意を済ませてから、My Notesで新しいノートを開始してください。会議URL・会議名の入力は不要です。</p>
+                  <p class="pn-capture-hint">Zoom My Notesは連携状態にかかわらず、本人のPCで開けます。参加者への告知と必要な同意を済ませてから、新しいノートを開始してください。</p>
                   <button id="pnPrepareBtn" type="submit" disabled>Zoom My Notesを開く</button>
-                  <p class="pn-capture-hint">My Notesで録音を終了し、AI要約を生成してください。下の一覧から対象のノートを選ぶと、文字起こしと要約を本人専用の議事録として保存します。</p>
+                  <p class="pn-capture-hint">My Notesで録音・要約を完了してください。Zoom連携済みの場合は一覧から取り込めます。連携できない場合は、下の「既存の文字起こし・要約を保存」から保存できます。</p>
                   <button id="pnZoomListBtn" type="button" disabled>My Notes一覧を更新</button>
                   <label>取り込むMy Notes<select id="pnZoomSelect" disabled><option value="">一覧を更新してください</option></select></label>
                   <button id="pnZoomMore" type="button" hidden>次の50件</button>
@@ -21260,7 +21260,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-flow .screen-private-notes .pn-row button{font-size:14px}
 </style>
 <script>
-let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null,pnCapture=null,pnAiAvailable=false,pnCreatedData=null,pnPopupToken=null,pnPopupLabel="",pnPopupMeeting="",pnZoomConnected=false,pnZoomConfigured=false,pnZoomNext='',pnZoomBusy=false,pnZoomOwnerToken=null;
+let pnEpoch=0,pnTimer=null,pnBusy=false,pnDetailData=null,pnCapture=null,pnAiAvailable=false,pnCreatedData=null,pnPopupToken=null,pnPopupLabel="",pnPopupMeeting="",pnZoomConnected=false,pnZoomConfigured=false,pnZoomNext='',pnZoomBusy=false,pnZoomChecking=false,pnZoomOwnerToken=null;
 const pnEl=id=>document.getElementById(id);
 const pnIsScreen=name=>name==='private-notes'||name==='private-notes-library';
 const pnStates={queued:'準備待ち',preparing:'Zoom接続準備中',ready:'準備完了',start_requested:'録音開始を確認中',recording:'文字起こし中',stop_requested:'終了処理を確認中',processing:'文字起こし・要約を取得中',cancel_requested:'キャンセル処理中',completed:'保存済み',failed:'処理失敗',canceled:'キャンセル済み'};
@@ -21310,7 +21310,7 @@ async function pnLoad(){
     if(['failed','canceled'].includes(n.status)||(n.status==='completed'&&['done','imported'].includes(n.cleanup)))row.append(pnButton('削除',()=>{if(confirm('この議事録を削除しますか？'))void pnWrite('/api/private-notes/delete',{id:n.id},()=>{if(pnDetailData?.id===n.id)pnClearDetail();if(pnCreatedData?.id===n.id&&!pnCapture)pnResetPopup()})}));
     root.append(row);
   }
- }catch(e){if(epoch===pnEpoch){pnEl('pnPrepareBtn').disabled=true;if(!pnCapture)pnStatus(e.message)}}
+ }catch(e){if(epoch===pnEpoch){pnZoomButtons();if(!pnCapture)pnStatus(e.message)}}
 }
 async function pnWrite(path,body,onSuccess){
  if(pnBusy||state.supportMode)return;const epoch=pnEpoch;pnBusy=true;pnEl('pnPrepareBtn').disabled=true;
@@ -21524,20 +21524,37 @@ window.addEventListener('pageshow',e=>{if(e.persisted)pnResetPopup();});
 
 function pnZoomClear(){pnZoomOwnerToken=null;pnZoomConnected=false;pnZoomConfigured=false;pnZoomNext='';pnEl('pnZoomSelect').replaceChildren(new Option('一覧を更新してください',''));pnZoomButtons();}
 function pnZoomOwner(){return !state.supportMode&&!portalSupportToken()&&!!pnZoomOwnerToken&&pnZoomOwnerToken===sessionStorage.getItem('dotjp_access_token')}
+function pnZoomMayOpen(){return !!sessionStorage.getItem('dotjp_access_token')&&!!state.user?.email&&!state.supportMode&&!portalSupportToken()&&!pnCapture;}
 function pnZoomButtons(){
- const allowed=pnZoomOwner(),busy=pnZoomBusy||!!pnCapture;
+ const allowed=pnZoomOwner(),busy=pnZoomBusy||pnZoomChecking||!!pnCapture;
+ const check=pnEl('pnZoomCheck');check.disabled=state.supportMode||!!portalSupportToken()||!sessionStorage.getItem('dotjp_access_token')||busy;check.textContent=pnZoomChecking?'確認中…':'接続を確認';
  pnEl('pnZoomConnect').disabled=!allowed||!pnZoomConfigured||busy;pnEl('pnZoomConnect').textContent=pnZoomConnected?'Zoomを再連携':'Zoomと連携';
  pnEl('pnZoomDisconnect').hidden=!allowed||!pnZoomConnected;pnEl('pnZoomDisconnect').disabled=busy;
- pnEl('pnPrepareBtn').disabled=!allowed||!pnZoomConnected||busy;
+ pnEl('pnPrepareBtn').disabled=!pnZoomMayOpen();
  pnEl('pnZoomListBtn').disabled=!allowed||!pnZoomConnected||busy;pnEl('pnZoomSelect').disabled=!allowed||!pnZoomConnected||busy;
  pnEl('pnZoomMore').hidden=!pnZoomNext;pnEl('pnZoomMore').disabled=busy||!allowed;
  pnEl('pnZoomImport').disabled=!allowed||!pnZoomConnected||busy||!pnEl('pnZoomSelect').value;
 }
 async function pnZoomCheck(){
- if(state.supportMode||portalSupportToken()||pnZoomBusy)return;const token=sessionStorage.getItem('dotjp_access_token');if(pnZoomOwnerToken!==token)pnZoomClear();pnZoomOwnerToken=token;
- try{const d=await portalFetch('/api/private-notes/zoom/status');if(!pnZoomOwner())return;pnZoomConfigured=d.configured===true;pnZoomConnected=d.connected===true;pnEl('pnZoomStatus').textContent=!pnZoomConfigured?'Zoom OAuthの設定が必要です。':pnZoomConnected?'Zoom連携済み：'+d.zoom_email:'Zoomアカウントと連携してください。';}
- catch(e){if(pnZoomOwner()){pnZoomConfigured=false;pnZoomConnected=false;pnEl('pnZoomStatus').textContent=e.message;}}
- finally{pnZoomButtons();}
+ if(state.supportMode||portalSupportToken()||pnZoomBusy||pnZoomChecking||pnCapture)return;
+ const token=sessionStorage.getItem('dotjp_access_token');
+ if(!token){pnEl('pnZoomStatus').textContent='ログインし直してください。';pnZoomButtons();return;}
+ if(pnZoomOwnerToken!==token)pnZoomClear();
+ pnZoomOwnerToken=token;pnZoomChecking=true;pnEl('pnZoomStatus').textContent='Zoom連携の接続状況を確認中…';pnZoomButtons();
+ try{
+  const d=await portalFetch('/api/private-notes/zoom/status');
+  if(!pnZoomOwner()||pnZoomOwnerToken!==token)return;
+  pnZoomConfigured=d.configured===true;pnZoomConnected=d.connected===true;
+  pnEl('pnZoomStatus').textContent=!pnZoomConfigured?'Zoom OAuthの設定が必要です。Zoom My Notesの直接起動は可能です。':pnZoomConnected?'Zoom連携済み：'+d.zoom_email:'Zoomアカウントと連携してください。';
+ }
+ catch(e){
+  if(pnZoomOwner()&&pnZoomOwnerToken===token){
+   pnZoomConfigured=false;pnZoomConnected=false;
+   const message=String(e?.message||'接続に失敗しました。');
+   pnEl('pnZoomStatus').textContent=/Not Found|（404）/.test(message)?'Zoom連携用のAPIが見つかりません（404）。dotjp-portal-api のWorkerデプロイを確認してください。Zoom My Notesの直接起動は可能です。':'接続確認に失敗しました：'+message;
+  }
+ }
+ finally{pnZoomChecking=false;pnZoomButtons();}
 }
 async function pnZoomConnect(){
  if(!pnZoomOwner()||!pnZoomConfigured||pnZoomBusy||pnCapture)return;
@@ -21574,7 +21591,14 @@ async function pnZoomImport(){
 }
 function pnText(){const n=pnDetailData;return n?n.title+'\n'+new Date(n.created_at).toLocaleString('ja-JP')+'\n\n【要約】\n'+n.summary+'\n\n【文字起こし】\n'+n.transcript:''}
 document.addEventListener('DOMContentLoaded',()=>{
- pnEl('pnPrepare').addEventListener('submit',e=>{e.preventDefault();if(pnZoomConnected&&!pnCapture)window.open('https://mynotes.zoom.us/','_blank','noopener,noreferrer');});
+ pnEl('pnPrepare').addEventListener('submit',e=>{
+  e.preventDefault();if(!pnZoomMayOpen())return;
+  if(!confirm('今回の録音について参加者への告知と必要な同意を済ませましたか？'))return;
+  const tab=window.open('about:blank','_blank');
+  if(!tab){showToast('ポップアップを許可してから再試行してください。');return;}
+  try{tab.opener=null;tab.location.replace('https://mynotes.zoom.us/');}
+  catch{tab.close();showToast('Zoom My Notesを開けませんでした。');}
+ });
  pnEl('pnZoomConnect').addEventListener('click',()=>void pnZoomConnect());
  pnEl('pnZoomCheck').addEventListener('click',()=>void pnZoomCheck());
  pnEl('pnZoomDisconnect').addEventListener('click',()=>void pnZoomDisconnect());
