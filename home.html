@@ -7628,7 +7628,7 @@ line-height: 1.5 !important;
 <button type="button" data-route="cons-call">架電をする</button>
 <button type="button" data-route="cons-staff-status">タスク状況</button>
 <button type="button" data-route="department-materials" data-material-department="cons">資料一覧</button>
-</nav><button type="button" class="cons-v146-results-go" data-route="cons-results">実績一覧</button></div>
+</nav></div>
           <nav class="mark-material-nav portal-dept-menu" id="markMaterialNav" hidden aria-label="マーケティングメニュー">
             <button type="button" data-route="department-mark">ナレッジ共有</button>
             <button type="button" data-route="department-materials" data-material-department="mark">資料一覧</button>
@@ -18221,8 +18221,26 @@ function deptMaterialRender(){
   const grid=deptMaterialEl(isClient?'clientMaterialsCustomGrid':'departmentMaterialsGrid');
   if(!grid)return;
   grid.replaceChildren();
+  const isCons=!isClient&&departmentMaterialState.department==='cons';
+  if(isCons){
+    const card=document.createElement('div');card.className='department-material-entry';
+    const button=document.createElement('button');button.type='button';button.className='department-material-link cons-v146-results-go';
+    const label=document.createElement('span');label.textContent='実績一覧';button.append(label);
+    button.addEventListener('click',()=>showScreen('cons-results'));card.append(button);grid.append(card);
+  }
   if(!departmentMaterialState.items.length){const empty=document.createElement('p');empty.className='department-material-empty';empty.textContent='まだ資料ボタンがありません。';grid.append(empty);}
-  else departmentMaterialState.items.forEach(item=>grid.append(deptMaterialCard(item)));
+  else departmentMaterialState.items.forEach(item=>{
+    const card=deptMaterialCard(item);
+    if(isCons){
+      const link=card.querySelector('.department-material-link');
+      if(link){
+        const label=document.createElement('span');label.textContent=String(item.title||'');
+        const length=Array.from(label.textContent).length;link.classList.toggle('is-long-title',length>22&&length<=38);link.classList.toggle('is-very-long-title',length>38);
+        link.replaceChildren(label);
+      }
+    }
+    grid.append(card);
+  });
   const add=deptMaterialEl(isClient?'clientMaterialsAddButton':'departmentMaterialsAddButton');
   if(add)add.hidden=!departmentMaterialState.canEdit;
   if(!isClient){
@@ -19127,10 +19145,10 @@ document.addEventListener('DOMContentLoaded',()=>{
 .cons-v146-add-doc{position:absolute;left:1026px;top:898px;width:294px;height:60px;background:#d630ff;border:0;color:white;font-size:35px;cursor:pointer;z-index:8}
 .screen-department-materials .cons-v146-materials-only{display:none}
 .screen-department-materials.is-cons-v146 .cons-v146-materials-only{display:block}
-.screen-department-materials.is-cons-v146 .department-materials-stage{position:absolute;left:120px;top:336px;width:1200px;height:520px;background:transparent;border:0;padding:0;overflow:auto}
+.screen-department-materials.is-cons-v146 .department-materials-stage{position:absolute;left:120px;top:221px;width:1200px;height:auto;max-height:650px;background:transparent;border:0;padding:0;overflow-x:hidden;overflow-y:auto}
 .screen-department-materials.is-cons-v146 .department-materials-heading{display:none}
-.screen-department-materials.is-cons-v146 .cons-v146-results-go{position:absolute;top:221px;left:120px;width:360px;height:100px;border:0;background:#7577ff;color:white;font:500 35px/1.2 Inter,'Noto Sans JP',sans-serif;cursor:pointer}
-.screen-department-materials.is-cons-v146 #departmentMaterialsGrid{display:flex!important;flex-wrap:wrap;align-content:start;gap:22px;width:100%;padding:0!important}
+.screen-department-materials.is-cons-v146 .cons-v146-results-go{position:static;cursor:pointer}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid{display:grid!important;align-content:start;width:100%;height:auto;min-height:0;margin:0;padding:0 0 4px!important;overflow:visible}
 .screen-department-materials.is-cons-v146 .department-material-entry{width:360px;min-height:100px;position:relative;margin:0}
 .screen-department-materials.is-cons-v146 .department-material-link{background:#7577ff;color:white;border-radius:0;min-height:100px;display:flex;align-items:center;justify-content:center;font-size:27px}
 .screen-client-materials .department-material-entry{position:relative}
@@ -19244,19 +19262,31 @@ document.addEventListener('DOMContentLoaded',()=>{
  box-sizing:border-box!important;
 }
 .screen-department-materials.is-cons-v146 #departmentMaterialsGrid{
- display:grid!important;grid-template-columns:repeat(3,360px)!important;
- justify-content:space-between!important;align-content:start!important;
- align-items:start!important;row-gap:20px!important;column-gap:0!important;
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ justify-content:stretch!important;align-content:start!important;
+ align-items:start!important;row-gap:24px!important;column-gap:60px!important;
+ height:auto!important;min-height:0!important;margin:0!important;overflow:visible!important;
 }
 .screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-entry{
- width:360px!important;min-height:100px!important;
+ width:100%!important;min-width:0!important;min-height:100px!important;
 }
 .screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-link{
- box-sizing:border-box!important;width:360px!important;
- height:100px!important;min-height:100px!important;
- font:500 35px/1.15 Inter,'Noto Sans JP',sans-serif!important;
- padding:10px 14px!important;
+ box-sizing:border-box!important;width:100%!important;
+ height:auto!important;min-height:100px!important;
+ font:500 28px/1.25 Inter,'Noto Sans JP','Yu Gothic',sans-serif!important;
+ padding:10px 14px!important;white-space:normal!important;overflow-wrap:anywhere!important;
 }
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-link > span{
+ display:block;width:100%;min-width:0;text-align:center;text-wrap:balance;word-break:normal;line-break:strict;overflow-wrap:anywhere;
+}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-link.is-long-title{font-size:24px!important}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-link.is-very-long-title{font-size:21px!important}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-admin{gap:8px;padding:6px 0 0}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-admin button{
+ min-height:34px;padding:5px 12px;font:500 16px/1.25 Inter,'Noto Sans JP',sans-serif
+}
+.screen-department-materials.is-cons-v146 #departmentMaterialsGrid .department-material-empty{padding:10px 0;margin:0;text-align:left;font-size:18px}
+
 
 /* Cons call: embedded script / assigned student details */
 .screen-cons-call .cons-v146-script{display:block;background:#d9d9d9;padding:0;overflow:hidden}
@@ -19438,8 +19468,8 @@ deptMaterialCard=function(item){
  const open=document.createElement('button');open.type='button';open.className='department-material-link';open.textContent=item.title;
  open.style.cssText='cursor:pointer;border:0;width:100%';open.addEventListener('click',()=>void v146OpenMaterial(item));card.append(open);
  if(departmentMaterialState.canEdit){const admin=document.createElement('div');admin.className='department-material-admin';
- const edit=document.createElement('button');edit.type='button';edit.textContent='編集';edit.addEventListener('click',()=>deptMaterialOpenDialog(item));
- const del=document.createElement('button');del.type='button';del.textContent='削除';del.addEventListener('click',()=>void deptMaterialDelete(item));admin.append(edit,del);card.append(admin);}
+ const edit=document.createElement('button');edit.type='button';edit.textContent='編集';edit.dataset.action='edit';edit.addEventListener('click',()=>deptMaterialOpenDialog(item));
+ const del=document.createElement('button');del.type='button';del.textContent='削除';del.dataset.action='delete';del.addEventListener('click',()=>void deptMaterialDelete(item));admin.append(edit,del);card.append(admin);}
  return card;
 };
 function v146B64ToBlob(data,mime){const bin=atob(data);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:mime});}
