@@ -8512,7 +8512,7 @@ line-height: 1.5 !important;
                   <p id="pnZoomStatus" role="status">Zoom My Notesの接続を確認中…</p>
                   <div class="pn-detail-actions"><button id="pnZoomConnect" type="button" disabled>Zoomと連携</button><button id="pnZoomCheck" type="button">接続を確認</button><button id="pnZoomDisconnect" type="button" hidden>連携解除</button></div>
                   <input id="pnTitle" type="hidden">
-                  <p class="pn-capture-hint">初回はZoomとの連携を承認してください。録音の開始・終了はZoom My Notesで行います。</p>
+                  <p class="pn-capture-hint">初回はZoomとの連携を承認してください。Zoom My Notesは別ウィンドウで開きます。録音の開始・終了はZoomで行います。</p>
                   <button id="pnPrepareBtn" type="submit" disabled>録音を開始（Zoomを開く）</button>
                   <p class="pn-capture-hint">My Notesで録音・要約を完了してください。Zoom連携済みの場合は一覧から取り込めます。連携できない場合は、下の「既存の文字起こし・要約を保存」から保存できます。</p>
                   <button id="pnZoomListBtn" type="button" disabled>My Notes一覧を更新</button>
@@ -21624,10 +21624,11 @@ async function pnZoomCheck(){
  finally{pnZoomChecking=false;pnZoomButtons();}
 }
 let pnZoomAuthPending=false;
+function pnZoomPopout(){return window.open('about:blank','_blank','popup=yes,width=1000,height=760,resizable=yes,scrollbars=yes');}
 async function pnZoomConnect(){
  if(!pnZoomOwner()||!pnZoomConfigured||pnZoomBusy||pnCapture)return;
  const token=pnZoomOwnerToken;
- const tab=window.open('about:blank','_blank');if(!tab){showToast('ポップアップを許可してから再試行してください。');return;}tab.opener=null;
+ const tab=pnZoomPopout();if(!tab){showToast('ポップアップを許可してから再試行してください。');return;}tab.opener=null;
  pnZoomBusy=true;pnZoomButtons();
  try{const d=await portalFetch('/api/private-notes/zoom/connect',{method:'POST',body:{}});if(!pnZoomOwner()||token!==pnZoomOwnerToken)throw Error('ログイン状態が変わりました。');const u=new URL(d.url);if(u.origin!=='https://zoom.us'||u.pathname!=='/oauth/authorize')throw Error('Zoomの認証URLが不正です。');pnZoomAuthPending=true;tab.location.href=u.href;pnEl('pnZoomStatus').textContent='Zoomで許可したあと、接続を確認してください。';}
  catch(e){tab.close();showToast(e.message);}finally{pnZoomBusy=false;pnZoomButtons();}
@@ -21708,7 +21709,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   e.preventDefault();if(!pnZoomMayOpen())return;
   if(!pnZoomConnected){void pnZoomConnect();return;}
   if(!confirm('今回の録音について参加者への告知と必要な同意を済ませましたか？'))return;
-  const tab=window.open('about:blank','_blank');
+  const tab=pnZoomPopout();
   if(!tab){showToast('ポップアップを許可してから再試行してください。');return;}
   try{tab.opener=null;tab.location.replace('https://mynotes.zoom.us/');}
   catch{tab.close();showToast('Zoom My Notesを開けませんでした。');}
