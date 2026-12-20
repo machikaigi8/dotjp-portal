@@ -15842,7 +15842,8 @@ function fitCanvas() {
   const virtualWidth = compact ? 800 : 1440;
   const virtualHeight = compact ? 900 : 1024;
   const compactMobileDevice = navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const mobile = (window.innerWidth || width) <= 700 && (!compact || compactMobileDevice);
+  const preserveDesktopLayout = compact || ["client-mail","client-mail-preview"].includes(state.currentScreen);
+  const mobile = (window.innerWidth || width) <= 700 && (!preserveDesktopLayout || compactMobileDevice);
   const mobileHome = mobile && state.currentScreen === "home";
   const mobileFlow = mobile && ["task-start","task-end","department-cons","department-mark","department-hr","department-pg","department-office","meeting-attendance","cons-call","cons-call-work","cons-staff-status","client","department-materials","client-materials","client-contact","client-send","client-mail","client-mail-preview","client-won","client-deals","client-staff-status","hp-request","screen-share","private-notes","private-notes-library","mtg-hub","notes-hub","representative-mission","schedule-plan","schedule-hours","hr-daily-tasks"].includes(state.currentScreen);
   const mobileWide = mobile && !mobileHome && !mobileFlow;
