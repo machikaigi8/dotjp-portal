@@ -3822,24 +3822,32 @@ a:active {
   gap: 12px;
 }
 .screen-client-send .client-subtab {
-  flex: 0 0 200px;
-  width: 200px;
+  flex: 0 0 152px;
+  width: 152px;
   height: 54px;
-  font-size: 24px;
+  font-size: 20px;
 }
 .screen-client-send .client-sent-button {
-  flex-basis: 135px;
-  width: 135px !important;
-  font-size: 22px;
+  flex-basis: 126px;
+  width: 126px !important;
+  font-size: 20px;
 }
 .screen-client-send .client-skip-button {
-  flex-basis: 117px;
-  width: 117px !important;
+  flex-basis: 105px;
+  width: 105px !important;
   background: #eeeeee;
   border: 1px solid #a6a6b0;
   color: #252535;
-  font-size: 22px;
+  font-size: 20px;
 }
+.screen-client-send .client-not-applicable-button {
+  flex-basis: 114px;
+  width: 114px !important;
+  background: #30433a;
+  color: #fffdf2;
+  font-size: 20px;
+}
+.screen-client-send .client-not-applicable-button:disabled,
 .screen-client-send .client-skip-button:disabled {
   opacity: .5;
   cursor: not-allowed;
@@ -3915,9 +3923,9 @@ a:active {
 .screen-client-send .client-edge-link {
   position: absolute;
   z-index: 6;
-  left: 528px;
+  left: 585px;
   top: 196px;
-  width: 232px;
+  width: 175px;
   height: 54px;
   border: 1px solid #9b9ccc;
   background: #d4d5ff;
@@ -7974,6 +7982,7 @@ line-height: 1.5 !important;
             <button class="client-subtab" type="button" data-route="client-send">フォームを送る</button>
             <button class="client-subtab client-sent-button" type="button" id="clientMarkSent" disabled>送信済み</button>
             <button class="client-subtab client-skip-button" type="button" id="clientSkipCompany" disabled title="この作業中だけ対象から外し、次の企業へ進む">スキップ</button>
+            <button class="client-subtab client-not-applicable-button" type="button" id="clientNotApplicable" disabled title="備考に該当なしを記録し、以後の対象から外す">該当なし</button>
           </nav>
           <div class="client-form-fields" aria-label="お問い合わせフォームの内容">
           <label class="client-form-control" style="--cf-x:120px;--cf-y:331px;--cf-w:320px;" for="clientCompany">
@@ -9504,6 +9513,7 @@ function syncClientCompanySelection() {
   const hField = document.getElementById("clientHColumnUrl");
   const sentButton = document.getElementById("clientMarkSent");
   const skipButton = document.getElementById("clientSkipCompany");
+  const notApplicableButton = document.getElementById("clientNotApplicable");
   const count = document.getElementById("clientQueueSummary");
   const link = document.getElementById("clientOpenTarget");
   if (!companyInput || !hField || !sentButton || !skipButton || !count || !link) return;
@@ -9518,6 +9528,7 @@ function syncClientCompanySelection() {
   hField.value = company?.url || "";
   sentButton.disabled = clientMarkSentBusy || !company;
   skipButton.disabled = clientMarkSentBusy || !company;
+  if(notApplicableButton)notApplicableButton.disabled=clientMarkSentBusy||!company||state.supportMode||Boolean(state.preferredRegion&&state.region!==state.preferredRegion);
   count.textContent = company
     ? `残り ${remainingCount}社 ／ 今回スキップ ${skippedCount}社 ／ 行番号 ${company.row}`
     : skippedCount > 0
@@ -9550,7 +9561,7 @@ function syncClientCompanySelection() {
     // URL未登録時の検索だけは、分割画面の右側ではなく新しいタブに開く。
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = "問い合わせ先を検索 ↗";
+    link.textContent = "フォームを検索";
     link.title = "Brave検索結果を新しいタブで開く";
   }
 }
@@ -9647,6 +9658,33 @@ async function markClientCompanySent() {
   } finally {
     clientMarkSentBusy = false;
     syncClientCompanySelection();
+  }
+}
+
+async function markClientCompanyNotApplicable(){
+  if(clientMarkSentBusy||state.supportMode||(state.preferredRegion&&state.region!==state.preferredRegion))return;
+  const current=selectedClientCompany();
+  if(!current){showToast("未対応の担当企業がありません");return;}
+  const epoch=identityEpoch,region=state.region;
+  const sameContext=()=>epoch===identityEpoch&&region===state.region;
+  clientMarkSentBusy=true;syncClientCompanySelection();
+  try{
+    const data=await portalFetch("/api/client/mark-not-applicable",{method:"POST",timeoutMs:45000,body:{row:current.row,company:current.name,...clientMailCompletionContext()}});
+    if(!sameContext())return;
+    const next=Array.isArray(data.companies)?data.companies:clientSheetCompanies;
+    clientSheetCompanies=next.filter(c=>Number(c.row)!==Number(current.row)||String(c.name)!==String(current.name));
+    clientSheetFetchedAt=Array.isArray(data.companies)?Date.now():0;
+    syncClientCompanySelection();
+    showToast("該当なし：備考に記録しました");
+    try{await clientMailApplyCompletion(data.completion);if(data.completion?.reason==="retry")showToast(data.completion.error);}
+    catch(e){console.warn("Completion refresh failed after exclusion",e);}
+  }catch(error){
+    if(sameContext()){
+      showToast("該当なしにできませんでした："+error.message);
+      clientSheetFetchedAt=0;await loadClientCompanies(true,true);
+    }
+  }finally{
+    clientMarkSentBusy=false;syncClientCompanySelection();
   }
 }
 
@@ -9856,6 +9894,7 @@ function wireActions() {
   });
   document.getElementById("clientMarkSent").addEventListener("click", markClientCompanySent);
   document.getElementById("clientSkipCompany").addEventListener("click", skipClientCompany);
+  document.getElementById("clientNotApplicable").addEventListener("click", markClientCompanyNotApplicable);
 
   document.querySelector('[data-action="start-task"]').addEventListener("click", startSelectedTask);
   // 未完了一覧のクリックでは作業を開始せず、まず詳細のみを表示する。
@@ -20807,7 +20846,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.portal-phone-flow .screen-client-send > :is(.client-form-template-edit,.client-form-template-status,.client-edge-link):not([hidden]) {position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;height:auto!important;font-size:16px!important;min-height:44px!important;padding:8px!important}
 #app.portal-phone-flow .screen-client-send > .client-edge-link {order:-60!important}
 #app.portal-phone-flow .screen-client-send > .client-tabs:not([hidden]) {grid-template-columns:minmax(0,1fr)!important}
-#app.portal-phone-flow .screen-client-send .client-subtabs {order:-70!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#app.portal-phone-flow .screen-client-send > .client-subtabs:not([hidden]) {order:-70!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(min-width:520px){#app.portal-phone-flow .screen-client-send > .client-subtabs:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 #app.portal-phone-flow .client-mail-panel .client-mail-verify {display:flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;font-size:16px!important}
 #app.portal-phone-flow .client-mail-panel .client-mail-actions {display:flex!important;flex-wrap:wrap!important;gap:8px!important}
 #app.portal-phone-flow .client-mail-panel .client-mail-actions > button {flex:1 1 90px!important;width:auto!important;min-height:44px!important;height:auto!important;font-size:16px!important;padding:8px!important}
