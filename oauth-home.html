@@ -62,4 +62,16 @@ main{width:min(1120px,calc(100% - 40px));margin:0 auto}
 </main><footer class="site-footer"><div class="footer-inner">
 <div><strong>NPO法人ドットジェイピー</strong><div class="small">dot-jp 支部ポータル</div></div>
 <div class="footer-links"><a href="./privacy.html">プライバシーポリシー</a><a href="./terms.html">利用規約</a></div>
-</div></footer></body></html>
+</div></footer><script>
+(() => {
+  let mode = window.innerWidth >= window.innerHeight ? "desktop" : "mobile";
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) mode = window.innerWidth >= window.innerHeight ? "desktop" : "mobile";
+  });
+  document.querySelectorAll('a[href="https://dotjp-login.taka-souda516.workers.dev/auth/google"]').forEach(link => {
+    link.addEventListener("click", () => {
+      try { sessionStorage.setItem("dotjp_layout_mode", mode); } catch {}
+    });
+  });
+})();
+</script></body></html>

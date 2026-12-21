@@ -6,6 +6,22 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>2段階認証 | ドットジェイピー</title>
+<script>
+const portalLayoutMode = (() => {
+  const key = "dotjp_layout_mode";
+  let mode;
+  try { mode = sessionStorage.getItem(key); } catch {}
+  if (mode !== "desktop" && mode !== "mobile") {
+    const handheld = navigator.userAgentData?.mobile === true ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    mode = handheld && window.innerWidth < window.innerHeight ? "mobile" : "desktop";
+    try { sessionStorage.setItem(key, mode); } catch {}
+  }
+  document.documentElement.dataset.portalLayout = mode;
+  return mode;
+})();
+</script>
 <style>
 :root{font-family:Inter,"Noto Sans JP",system-ui,sans-serif;color:#202d56;background:#f2f2ff}
 *{box-sizing:border-box}
@@ -31,7 +47,7 @@ a{color:#315dc5}
 #status.is-success{color:#1d7752}
 footer{margin-top:18px;font-size:13px;text-align:center;color:#79839b}
 [hidden]{display:none!important}
-@media(max-width:510px){main{padding:25px 21px}h1{font-size:22px}}
+html[data-portal-layout="mobile"] main{padding:25px 21px}html[data-portal-layout="mobile"] h1{font-size:22px}
 </style>
 </head>
 <body>

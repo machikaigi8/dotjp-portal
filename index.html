@@ -39,6 +39,21 @@
     <small>組織アカウント（@dot-jp.or.jp）でログインしてください。</small>
   </main>
   <script>
+(() => {
+  let mode = window.innerWidth >= window.innerHeight ? "desktop" : "mobile";
+  function rememberLayout() {
+    try { sessionStorage.setItem("dotjp_layout_mode", mode); } catch {}
+  }
+  function onPageShow(event) {
+    if (event.persisted) {
+      mode = window.innerWidth >= window.innerHeight ? "desktop" : "mobile";
+      rememberLayout();
+    }
+  }
+  rememberLayout();
+  window.addEventListener("pageshow", onPageShow);
+  document.querySelector("a.login")?.addEventListener("click", rememberLayout);
+})();
     const errorCode = new URLSearchParams(location.search).get('error');
     if (errorCode) {
       const error = document.getElementById('error');
