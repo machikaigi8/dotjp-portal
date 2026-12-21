@@ -33,6 +33,7 @@
     <h1>dotjp portal</h1>
     <p>ドットジェイピー ポータル</p>
     <p id="error" role="alert" hidden></p>
+    <p id="idleLogoutStatus" role="status" hidden></p>
     <a class="login" href="https://dotjp-login.taka-souda516.workers.dev/auth/google">
       Googleでログイン
     </a>
@@ -54,6 +55,17 @@
   window.addEventListener("pageshow", onPageShow);
   document.querySelector("a.login")?.addEventListener("click", rememberLayout);
 })();
+    try {
+      const idleNotice = sessionStorage.getItem("dotjp_idle_logout_notice");
+      sessionStorage.removeItem("dotjp_idle_logout_notice");
+      if (["saved","local","empty"].includes(idleNotice)) {
+        const status = document.getElementById("idleLogoutStatus");
+        status.hidden = false;
+        status.textContent = idleNotice === "saved" ? "30分間操作がなかったため、作業記録を保存してログアウトしました。" :
+          idleNotice === "local" ? "30分間操作がなかったためログアウトしました。作業記録は端末に保存し、次回ログイン時に同期します。" :
+          "30分間操作がなかったため、自動ログアウトしました。";
+      }
+    } catch {}
     const errorCode = new URLSearchParams(location.search).get('error');
     if (errorCode) {
       const error = document.getElementById('error');

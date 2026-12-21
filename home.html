@@ -9438,6 +9438,7 @@ async function init() {
 
     updateRegion();
     startTimerLoop();
+    startPortalIdleMonitor(Boolean(incomingToken));
     if(sessionStorage.getItem('dotjp_line_pending_token')){
       void finishPendingLineLink();
     }
@@ -11264,7 +11265,188 @@ function updateFinishButtonState() {
   button.classList.toggle("is-logout-only", logoutOnly);
 }
 
+const PORTAL_IDLE_MS = 30 * 60 * 1000;
+const PORTAL_IDLE_RETRY_MS = 30 * 1000;
+const PORTAL_IDLE_KEY = "dotjp_idle_last_activity";
+let portalIdleTimer = null, portalIdleRunning = false, portalIdleBusy = false;
+let portalIdleLastAt = 0, portalIdleWrittenAt = 0, portalIdleRetryAt = 0;
+let portalIdlePendingRecord = null, portalIdleOverlay = null, portalReportBusy = false;
+let portalPendingWrites = 0;
+const portalIdleEvents = ["pointermove","mousemove","pointerdown","mousedown","touchstart","touchmove","keydown","wheel","scroll","click","input","change"];
+
+function portalIdlePersist() {
+  if (!portalIdleRunning) return;
+  try { sessionStorage.setItem(PORTAL_IDLE_KEY, String(portalIdleLastAt)); } catch {}
+  portalIdleWrittenAt = Date.now();
+}
+function portalIdleTouch(now = Date.now()) {
+  portalIdleLastAt = now;
+  if (now - portalIdleWrittenAt >= 1000) portalIdlePersist();
+}
+function portalIdleMediaActive() {
+  return Boolean(pnCapture || state.share.localStream || state.share.viewerPeer);
+}
+function portalIdleSchedule(delay) {
+  clearTimeout(portalIdleTimer);
+  if (portalIdleRunning && !portalIdleBusy) {
+    portalIdleTimer = setTimeout(() => void portalIdleCheck(), Math.max(50, delay));
+  }
+}
+function portalIdleActivity(event) {
+  if (!portalIdleRunning || portalIdleBusy || portalIdlePendingRecord || event.isTrusted !== true) return;
+  const now = Date.now();
+  if (now - portalIdleLastAt >= PORTAL_IDLE_MS && !portalIdleMediaActive()) {
+    void portalIdleCheck();
+    return;
+  }
+  portalIdleTouch(now);
+}
+function portalIdleWake() { void portalIdleCheck(); }
+function portalIdleVisible() { if (!document.hidden) portalIdleWake(); }
+function startPortalIdleMonitor(newLogin = false) {
+  if (portalIdleRunning) return;
+  const now = Date.now();
+  let previous = 0;
+  try { previous = Number(sessionStorage.getItem(PORTAL_IDLE_KEY)); } catch {}
+  portalIdleLastAt = !newLogin && Number.isFinite(previous) && previous > 0 && previous <= now ? previous : now;
+  portalIdleRunning = true;
+  portalIdlePersist();
+  for (const type of portalIdleEvents) document.addEventListener(type, portalIdleActivity, {capture:true,passive:true});
+  window.addEventListener("focus", portalIdleWake);
+  document.addEventListener("visibilitychange", portalIdleVisible);
+  window.addEventListener("pagehide", portalIdlePersist);
+  portalIdleSchedule(Math.max(0, PORTAL_IDLE_MS - (now - portalIdleLastAt)));
+}
+function stopPortalIdleMonitor() {
+  portalIdleRunning = false;
+  clearTimeout(portalIdleTimer);
+  portalIdleTimer = null;
+  for (const type of portalIdleEvents) document.removeEventListener(type, portalIdleActivity, true);
+  window.removeEventListener("focus", portalIdleWake);
+  document.removeEventListener("visibilitychange", portalIdleVisible);
+  window.removeEventListener("pagehide", portalIdlePersist);
+  try { sessionStorage.removeItem(PORTAL_IDLE_KEY); } catch {}
+  portalIdlePendingRecord = null;
+}
+function portalIdleStatus(message) {
+  const app = document.getElementById("app");
+  if (app) app.inert = true;
+  if (!portalIdleOverlay) {
+    portalIdleOverlay = document.createElement("div");
+    portalIdleOverlay.setAttribute("role", "status");
+    portalIdleOverlay.setAttribute("aria-live", "polite");
+    portalIdleOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(242,242,255,.97);color:#121252;display:grid;place-items:center;padding:28px;text-align:center;font:600 18px/1.7 Inter,'Noto Sans JP',sans-serif;white-space:pre-wrap";
+    document.body.append(portalIdleOverlay);
+  }
+  portalIdleOverlay.textContent = message;
+}
+function portalIdleHideStatus() {
+  portalIdleOverlay?.remove();
+  portalIdleOverlay = null;
+  const app = document.getElementById("app");
+  if (app) app.inert = false;
+}
+function portalIdleReportRecord() {
+  const startedAt = getActiveStartedAt(), activeTaskId = getActiveTaskId();
+  const hasActiveTask = Boolean(startedAt && activeTaskId);
+  const snapshot = reportInputSnapshot();
+  if (!hasActiveTask && !hasReportInput(snapshot)) return null;
+  const loginStartedAt = getLoginStartedAt();
+  const endMs = Math.max(hasActiveTask ? startedAt : 0, loginStartedAt || 0, Math.min(Date.now(), portalIdleLastAt));
+  return {
+    id: "idle_" + Date.now() + "_" + Math.random().toString(36).slice(2,10),
+    taskId: activeTaskId || null,
+    startedAt: hasActiveTask ? new Date(startedAt).toISOString() : null,
+    endedAt: new Date(endMs).toISOString(),
+    durationMs: hasActiveTask ? Math.max(0, endMs - startedAt) : 0,
+    loginStartedAt: loginStartedAt ? new Date(loginStartedAt).toISOString() : null,
+    loginDurationMs: loginStartedAt ? Math.max(0, endMs - loginStartedAt) : 0,
+    progress: snapshot.progress,
+    otherProgress: snapshot.otherProgress,
+    reflection: snapshot.reflection,
+    tomorrowGoal: snapshot.tomorrowGoal,
+    reportOnly: !hasActiveTask,
+    region: state.preferredRegion || state.region
+  };
+}
+async function portalIdleCheck() {
+  if (!portalIdleRunning || portalIdleBusy || !sessionStorage.getItem("dotjp_access_token")) return;
+  const now = Date.now();
+  if (portalIdleMediaActive()) {
+    portalIdleTouch(now);
+    portalIdleSchedule(15000);
+    return;
+  }
+  const remaining = PORTAL_IDLE_MS - (now - portalIdleLastAt);
+  if (remaining > 0 && !portalIdlePendingRecord) { portalIdleSchedule(remaining); return; }
+  if (now < portalIdleRetryAt) { portalIdleSchedule(portalIdleRetryAt - now); return; }
+  if (portalReportBusy || portalPendingWrites > 0 || clientMarkSentBusy || clientMailState.busy || state.meetingSaving || state.mtgEditSaving || pnZoomBusy) {
+    portalIdleSchedule(1500);
+    return;
+  }
+  portalIdleBusy = true;
+  clearTimeout(portalIdleTimer);
+  const token = sessionStorage.getItem("dotjp_access_token");
+  const identity = userIdentity();
+  const stillSame = () => token === sessionStorage.getItem("dotjp_access_token") && identity === userIdentity();
+  portalIdleStatus("30分間操作がなかったため、作業記録を保存しています…");
+  let canLogout = false, notice = "empty";
+  try {
+    if (state.supportMode || portalSupportToken()) {
+      const supportToken = portalSupportToken();
+      if (supportToken) {
+        try { await portalFetch("/api/developer/support/stop", {method:"POST",body:{support_token:supportToken}}); }
+        catch (error) { console.warn("Idle support logout:", error); }
+      }
+      canLogout = stillSame();
+    } else {
+      const record = portalIdlePendingRecord || portalIdleReportRecord();
+      portalIdlePendingRecord = record;
+      if (!record) {
+        canLogout = true;
+      } else {
+        let localSaved = false, serverSaved = false;
+        try {
+          const sessions = loadSessions();
+          if (!sessions.some(item => item.id === record.id)) {
+            sessions.push(record);
+            saveSessions(sessions);
+          }
+          localSaved = true;
+        } catch (error) { console.warn("Idle local save:", error); }
+        try {
+          const result = await portalFetch("/api/work-sessions", {method:"POST",ownRegion:true,body:{region:record.region,sessions:[record]}});
+          serverSaved = Number(result.processed) > 0;
+        } catch (error) { console.warn("Idle work record sync postponed:", error); }
+        canLogout = localSaved || serverSaved;
+        notice = serverSaved ? "saved" : "local";
+      }
+    }
+    if (canLogout && stillSame()) {
+      try { sessionStorage.setItem("dotjp_idle_logout_notice", notice); } catch {}
+      logoutAfterReport();
+      return;
+    }
+    if (stillSame()) {
+      portalIdleRetryAt = Date.now() + PORTAL_IDLE_RETRY_MS;
+      portalIdleStatus("作業記録を保存できなかったため、ログアウトを保留しています。\n30秒後に再試行します。");
+    }
+  } catch (error) {
+    console.warn("Idle logout save:", error);
+    portalIdleRetryAt = Date.now() + PORTAL_IDLE_RETRY_MS;
+    portalIdleStatus("保存中に問題が発生しました。\n記録を残すため、ログアウトせず再試行します。");
+  } finally {
+    portalIdleBusy = false;
+    if (portalIdleRunning && stillSame()) {
+      portalIdleSchedule(Math.max(50, portalIdleRetryAt - Date.now()));
+    } else {
+      portalIdleHideStatus();
+    }
+  }
+}
+
 function logoutAfterReport() {
+  stopPortalIdleMonitor();
   pnResetPopup();
   stopScreenShare();
   leaveScreenViewer();
@@ -11285,6 +11467,13 @@ function logoutAfterReport() {
 }
 
 async function finishTask() {
+  if (portalReportBusy || portalIdleBusy || portalIdlePendingRecord) return;
+  portalReportBusy = true;
+  try { await finishTaskManually(); }
+  finally { portalReportBusy = false; }
+}
+
+async function finishTaskManually() {
   if(pnCapture&&!window.confirm('議事録の処理中です。ログアウトすると録音や未送信の処理が中断されます。続行しますか？'))return;
   const startedAt = getActiveStartedAt();
   const activeTaskId = getActiveTaskId();
@@ -11370,6 +11559,7 @@ async function finishTask() {
   document.getElementById("reflection").value = "";
   document.getElementById("tomorrowGoal").value = "";
 
+  stopPortalIdleMonitor();
   showToast("集計を送信しました。ログアウトします");
   setTimeout(logoutAfterReport, 550);
 }
@@ -12866,7 +13056,8 @@ async function portalFetch(path, options = {}) {
   const method=options.method||'GET';
   const isGet=method==='GET';
   const supportToken=portalSupportToken();
-  const region=['kanto','miyagi','kansai','hiroshima','kumamoto'].includes(state.region)?state.region:'kanto';
+  const requestedRegion=path==='/api/work-sessions'&&options.ownRegion===true?(state.preferredRegion||state.region):state.region;
+  const region=['kanto','miyagi','kansai','hiroshima','kumamoto'].includes(requestedRegion)?requestedRegion:'kanto';
   const sharedMarketing=path.startsWith('/api/marketing/') ||
     (path.startsWith('/api/department-materials')&&deptMaterialCurrentDepartment()==='mark');
   const developerSettingsWrite=Boolean(state.isDeveloper&&!state.supportMode&&
@@ -12916,8 +13107,9 @@ async function portalFetch(path, options = {}) {
     }
   })();
   if(key)portalPendingGets.set(key,operation);
+  if(!isGet)portalPendingWrites++;
   try{return await operation;}
-  finally{if(key&&portalPendingGets.get(key)===operation)portalPendingGets.delete(key);}
+  finally{if(!isGet)portalPendingWrites--;if(key&&portalPendingGets.get(key)===operation)portalPendingGets.delete(key);}
 }
 
 // 毎朝@all・日曜未登録者メンションの案内を追加（LINE連携UI機能はv62と同一）。
