@@ -7140,6 +7140,7 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
               <div class="home-task-detail-actions">
                 <button type="button" class="home-task-detail-dismiss" id="homeTaskDetailDismiss">閉じる</button>
                 <button type="button" class="home-task-detail-open" id="homeTaskDetailOpen" hidden>担当画面を開く</button>
+                <button type="button" class="home-task-detail-open" id="homeTaskDetailComplete" hidden>完了済みにする</button>
               </div>
             </div>
           </div>
@@ -7178,7 +7179,7 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
               <a class="green-menu" href="https://docs.google.com/spreadsheets/d/1isxF8Tmc6FnSVq0IhrcoHMxO6CbnBqD4mrqGBsEWiJg/edit?usp=sharing" target="_blank" rel="noopener noreferrer">経営管理シート</a>
               <a class="green-menu" href="https://docs.google.com/spreadsheets/d/1Tgw7UTuS1HPIt1_vaRi8em5atPb1QQW_sokdY9AH7DE/edit?usp=sharing" target="_blank" rel="noopener noreferrer">経費発生報告</a>
               <a class="green-menu form-link" href="https://docs.google.com/forms/d/e/1FAIpQLSc-vCSYxRdcyz-F6B5-RIBOOZODO-FHwI-qwj06nYSF77EOkQ/viewform" target="_blank" rel="noopener noreferrer">説明会申込フォーム</a>
-              <button type="button" class="green-menu screen-share-link" data-route="mtg-hub">MTG関連</button>
+              <button type="button" class="green-menu screen-share-link" data-route="screen-share">画面共有</button>
             </div>
           </section>
           <div id="lineSettingsOverlay" class="line-settings-overlay" role="dialog" aria-modal="true" aria-labelledby="lineSettingsTitle" hidden>
@@ -8464,7 +8465,7 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
           <div class="user-name" data-user-name>＜名前＞</div>
           <div class="mtg-hub-panel"><h1>MTG関連</h1><nav class="mtg-hub-grid" aria-label="MTG関連メニュー">
               <button type="button" data-route="screen-share">画面共有</button>
-              <button type="button" data-route="notes-hub">議事録</button>
+              <button type="button" data-route="notes-hub" hidden>議事録</button>
               <button type="button" id="pnTokyoMtgButton" data-route="zoom-meeting" hidden>MTGを作成する</button>
             </nav></div>
           <button type="button" class="common-back-button" data-common-back data-back-route="home">←戻る</button>
@@ -8562,7 +8563,7 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
                 <h1>画面共有</h1>
                 <p>ポータル内のログインユーザー同士で共有</p>
               </div>
-              <button class="portal-back-button" type="button" data-route="mtg-hub">← MTG関連</button>
+              <button class="portal-back-button" type="button" data-route="home">← 戻る</button>
             </div>
 
             <div class="screen-share-grid">
@@ -9113,7 +9114,7 @@ if (window.pdfjsLib) {
 }
 
 const WORKER = "https://dotjp-login.taka-souda516.workers.dev";
-const KANSAI_EXTERNAL_APP_URL = "https://script.google.com/a/macros/dot-jp.or.jp/s/AKfycbwPL4Lu9rgCe945Vtz42D1gKCwI9B_1tP4A9ww_oLIqiQcZdqlPGkM5CYtXeyrYW0_AAQ/exec";
+const KANSAI_EXTERNAL_APP_URL = "https://script.google.com/a/macros/dot-jp.or.jp/s/AKfycbyv5CNkXKjhNjsE6Vvq_aL0scsBwJXveEcTjxd0hMry9be_djKo_5cMuQPgGRB9VYI4ig/exec";
 const POST_AI_WORKER = "https://dotjp-post-ai.taka-souda516.workers.dev";
 const PORTAL_API_WORKER = "https://dotjp-portal-api.taka-souda516.workers.dev";
 
@@ -9663,7 +9664,7 @@ async function markClientCompanySent() {
       : "送信済みに変更しました。記録済みのため重複集計はしません");
     await clientMailApplyCompletion(data.completion);
     if(data.completion?.reason==='retry')showToast(data.completion.error);
-    else if(data.completion?.completed?.length)showToast('企業対応タスクが完了しました。');
+    else if(data.completion?.completed?.length)showToast('件数条件を達成したタスクが完了しました。');
   } catch (error) {
     showToast(`送信済みにできませんでした：${error.message}`);
     // Reload if the sheet changed in the meantime.
@@ -9689,7 +9690,8 @@ async function markClientCompanyNotApplicable(){
     clientSheetCompanies=next.filter(c=>Number(c.row)!==Number(current.row)||String(c.name)!==String(current.name));
     clientSheetFetchedAt=Array.isArray(data.companies)?Date.now():0;
     syncClientCompanySelection();
-    showToast("該当なし：備考に記録しました");
+    if(data.recorded)recordClientSentRow(current.row);
+    showToast("該当なし：備考に記録しました（1件として集計）");
     try{await clientMailApplyCompletion(data.completion);if(data.completion?.reason==="retry")showToast(data.completion.error);}
     catch(e){console.warn("Completion refresh failed after exclusion",e);}
   }catch(error){
@@ -9933,6 +9935,7 @@ function wireActions() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !homeDetailDialog.hidden) closeHomeTaskDetail();
   });
+  document.getElementById("homeTaskDetailComplete").addEventListener("click", () => void completeSelectedHomeTask());
   document.getElementById("homeTaskDetailOpen").addEventListener("click", () => {
     const taskId = homeDetailDialog.dataset.taskId;
     closeHomeTaskDetail();
@@ -10219,6 +10222,7 @@ function wireActions() {
 }
 
 function showScreen(name, updateHash = true, recordHistory = true) {
+  if (['mtg-hub','notes-hub','private-notes','private-notes-library','zoom-meeting'].includes(name)) name='screen-share';
   if (!screenNames.has(name)) return;
   if (state.user && !hasActiveTaskSelection() && name !== 'task-start') {
     name = 'task-start';
@@ -10374,7 +10378,7 @@ if (name === "post-confirm") {
 
 function goBackScreen(event) {
   // 戻るは原則トップ画面。個別指定のみ data-back-route で例外を許可。
-  const explicitlySpecified = event?.currentTarget?.dataset?.backRoute || (state.currentScreen === 'screen-share' ? 'mtg-hub' : '');
+  const explicitlySpecified = event?.currentTarget?.dataset?.backRoute || (state.currentScreen === 'screen-share' ? 'home' : '');
   const current = state.currentScreen;
   const target = current === 'department-materials' ? (departmentMaterialState.department === 'pg' ? 'home' : departmentMaterialState.department === 'rep' ? 'representative-dashboard' : 'department-'+departmentMaterialState.department) : current === 'client' ? 'home' : current?.startsWith('client-') ? 'client' :
     explicitlySpecified && screenNames.has(explicitlySpecified) ? explicitlySpecified : 'home';
@@ -11033,16 +11037,41 @@ function openHomeTaskDetail(taskId) {
     ["担当", task.recipient],
     ["期限", task.deadline ? formatPostDate(task.deadline) : ""],
     ["担当画面", task.targetLabel],
-    ["内容", task.content && task.content.trim() !== title ? task.content : ""]
+    ["内容", task.content && task.content.trim() !== title ? task.content : ""],
+    ["完了条件",task.completionRule?.metric==='meeting'||/^mtg:\d+$/.test(task.evidence||'')?'対象MTGの出欠登録（手動完了も可）':task.completionRule?.target!=null?task.completionRule.label+' '+task.completionRule.target+'件以上に達した時（依頼日時以降／手動完了も可）':'手動で完了済みにする'],
+    ["依頼以降の件数",task.completionProgress!=null?String(task.completionProgress)+'件':""]
   ].filter(([,value]) => String(value || "").trim());
   document.getElementById("homeTaskDetailFields").innerHTML = metadata.map(([name, value]) =>
     `<div class="home-task-detail-field"><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(String(value))}</dd></div>`
   ).join("");
   const canOpen = !task.completedAt && task.type === "request" && Boolean(resolveRequestTaskTarget(task));
   document.getElementById("homeTaskDetailOpen").hidden = !canOpen;
+  document.getElementById("homeTaskDetailComplete").hidden = Boolean(task.completedAt||state.supportMode||(state.preferredRegion&&state.region!==state.preferredRegion));
   modal.dataset.taskId = task.id;
   modal.hidden = false;
   modal.querySelector(".home-task-detail-panel")?.focus();
+}
+
+async function completeSelectedHomeTask(){
+  const modal=document.getElementById('homeTaskDetailDialog'),button=document.getElementById('homeTaskDetailComplete');
+  const task=currentWeekTasks().find(x=>String(x.id)===modal.dataset.taskId);
+  if(!task||task.completedAt||state.supportMode||(state.preferredRegion&&state.region!==state.preferredRegion)||button.disabled)return;
+  if(!confirm('このタスクを完了済みにしますか？'))return;
+  button.disabled=true;
+  try{
+    const now=new Date().toISOString();
+    if(task.remoteId){
+      await portalFetch('/api/tasks/complete',{method:'POST',body:{id:task.remoteId}});
+      state.remoteTasks=state.remoteTasks.map(x=>x.remoteId===task.remoteId?{...x,completedAt:now}:x);
+      await clientMailFinishActiveTimer([Number(task.remoteId)]);
+      await refreshRemoteTasks();
+    }else{
+      const tasks=loadTasks(),item=tasks.find(x=>x.id===task.id);
+      if(item){item.completedAt=now;saveTasks(tasks);}
+    }
+    closeHomeTaskDetail();refreshTaskUi();showToast('タスクを完了済みにしました');
+  }catch(e){showToast(e.message||'完了状態を保存できませんでした');}
+  finally{button.disabled=false;}
 }
 
 function taskBadgeHtml(type) {
@@ -11494,31 +11523,6 @@ async function finishTaskManually() {
   const loginDurationMs = loginStartedAt
     ? Math.max(0, endedAt.getTime() - loginStartedAt)
     : 0;
-
-  if (hasActiveTask) {
-    if (String(activeTaskId).startsWith("remote_")) {
-      const remoteId = Number(String(activeTaskId).replace("remote_", ""));
-
-      try {
-        await portalFetch("/api/tasks/complete", {
-          method: "POST",
-          body: { id: remoteId }
-        });
-        await refreshRemoteTasks();
-      } catch (error) {
-        showToast(error.message || "依頼タスクを完了できませんでした");
-        return;
-      }
-    } else if (!String(activeTaskId).startsWith("preset:")) {
-      // 実タスクだけを完了扱いにする（部署タスク・MTGは記録しない）。
-      const tasks = loadTasks();
-      const task = tasks.find((item) => item.id === activeTaskId);
-      if (task) {
-        task.completedAt = endedAt.toISOString();
-        saveTasks(tasks);
-      }
-    }
-  }
 
   const sessions = loadSessions();
   const sessionRecord = {
@@ -12105,7 +12109,7 @@ function postTargetOptions() {
   document.querySelectorAll('.screen-home .links-grid a[href]')
     .forEach(el=>add('url:'+el.href,el.textContent.trim().replace(/\s+/g,' ')));
   add('route:screen-share','画面共有');
-  add('route:notes-hub','議事録');
+
   add('route:client-send','お問い合わせフォーム');
   add('route:client-mail','企業メール送信');
   add('route:client-staff-status','支部員タスク状況');
@@ -14099,13 +14103,15 @@ async function refreshRemoteTasks() {
       targetLink: task.target_link || '',
       targetLabel: task.target_label || '',
       evidence: task.evidence || '',
+      completionRule: task.completion_rule || null,
+      completionProgress: task.completion_progress ?? null,
       region: task.region
     }));
     state.remoteTasksError = '';
     const outreach=data.outreach_completion;
     const completedIds=[...new Set([...(outreach?.completed||[]),...(outreach?.confirmed||[])])];
     if(completedIds.length)await clientMailFinishActiveTimer(completedIds);
-    if(outreach?.completed?.length)showToast('企業対応タスクが完了しました。');
+    if(outreach?.completed?.length)showToast('件数条件を達成したタスクが完了しました。');
     if(outreach?.reason==='retry')console.warn(outreach.error);
   } catch (error) {
     console.warn("remote tasks unavailable", error);
@@ -16659,10 +16665,25 @@ async function rpAssign(index){const m=rpMatches[index];if(!m)return;
     showToast('RPを割り振りました');await rpLoadAssignments();await rpFindCandidates();}
   catch(e){showToast(e.message||'割り振りに失敗しました');}
 }
+function rpAssignmentStatus(a,buttons=true){
+  const completed=Boolean(a.completed_at),ended=Number.isFinite(Date.parse(a.ends_at))&&Date.parse(a.ends_at)<=Date.now();
+  const status=completed?'実施済み':ended?'実施未登録':'調整済み';
+  const allowed=buttons&&rpV48Manager()&&!state.supportMode&&(!state.preferredRegion||state.region===state.preferredRegion);
+  return '<small style="font-weight:700">'+status+'</small>'+(allowed&&(completed||ended)?'<button type="button" data-rp-complete="'+Number(a.id)+'" data-completed="'+String(!completed)+'">'+(completed?'実施済みを解除':'実施済みにする')+'</button>':'');
+}
+async function rpSetAssignmentCompleted(btn,refresh){
+  if(btn.disabled)return;
+  const completed=btn.dataset.completed==='true';
+  if(!confirm(completed?'このRPを実施済みとして登録しますか？':'実施済み登録を解除しますか？'))return;
+  btn.disabled=true;
+  try{await portalFetch('/api/rp/assignments/complete',{method:'POST',body:{id:Number(btn.dataset.rpComplete),completed,region:state.region}});showToast(completed?'RPを実施済みにしました':'実施済み登録を解除しました');await refresh();}
+  catch(e){showToast(e.message||'RPの実施状況を保存できませんでした');}
+  finally{btn.disabled=false;}
+}
 async function rpLoadAssignments(){const box=document.getElementById('rpConfirmedAssignments');
   try{const d=await portalFetch('/api/rp/assignments?region='+encodeURIComponent(state.region));
     const rows=d.assignments||[];
-    box.innerHTML=rows.length?rows.map(a=>`<div class="rp-match-row"><strong>${escapeHtml(a.trainee_name)} × ${escapeHtml(a.trainer_name)}</strong><small>${rpLocal(a.starts_at)} ～ ${rpLocal(a.ends_at)}</small><button type="button" class="is-delete" data-rp-delete="${Number(a.id)}">取り消す</button></div>`).join(''):'まだ割り振りはありません';
+    box.innerHTML=rows.length?rows.map(a=>`<div class="rp-match-row"><strong>${escapeHtml(a.trainee_name)} × ${escapeHtml(a.trainer_name)}</strong><small>${rpLocal(a.starts_at)} ～ ${rpLocal(a.ends_at)}</small>${rpAssignmentStatus(a)}${a.completed_at?'':`<button type="button" class="is-delete" data-rp-delete="${Number(a.id)}">取り消す</button>`}</div>`).join(''):'まだ割り振りはありません';
   }catch(e){box.textContent=e.message||'取得できませんでした';}
 }
 async function rpDelete(id){if(!confirm('このRP割り振りを取り消しますか？'))return;
@@ -16680,7 +16701,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('rpFindMatches').addEventListener('click',()=>void rpFindCandidates());
   document.getElementById('rpSelectAllTrainers').addEventListener('click',()=>document.querySelectorAll('#rpTrainerChoices input').forEach(e=>e.checked=true));
   document.getElementById('rpMatchSuggestions').addEventListener('click',e=>{const b=e.target.closest('[data-rp-assign]');if(b)void rpAssign(Number(b.dataset.rpAssign));});
-  document.getElementById('rpConfirmedAssignments').addEventListener('click',e=>{const b=e.target.closest('[data-rp-delete]');if(b)void rpDelete(Number(b.dataset.rpDelete));});
+  document.getElementById('rpConfirmedAssignments').addEventListener('click',e=>{const c=e.target.closest('[data-rp-complete]');if(c){void rpSetAssignmentCompleted(c,rpLoadAssignments);return;}const b=e.target.closest('[data-rp-delete]');if(b)void rpDelete(Number(b.dataset.rpDelete));});
+  document.getElementById('rpAdjustAssigned').addEventListener('click',e=>{const c=e.target.closest('[data-rp-complete]');if(c)void rpSetAssignmentCompleted(c,()=>{const p=rpV48ActiveProgram();if(p)return rpAdjustMatches(p);});});
   document.getElementById('reviewSheetSync').addEventListener('click',async()=>{const b=document.getElementById('reviewSheetSync');b.disabled=true;
     const status=document.getElementById('reviewSheetStatus');status.textContent='既存行も含めて同期しています…';
     try{const s=await portalFetch('/api/calendar/sheet-sync',{method:'POST',body:{}});status.textContent=`スプシ同期完了：追加${s.added||0}件／更新${s.updated||0}件／削除${s.deleted||0}件／行移動${s.relinked||0}件／確認待ち${s.skipped||0}件`;await loadScheduleReview();}
@@ -16778,7 +16800,7 @@ async function rpAdjustMatches(program){
     const ms=data.matches||[];
     matches.innerHTML='<h3 style="font-size:18px;margin:4px 0">候補 '+ms.length+'件（今後28日）</h3>'+(ms.length?ms.slice(0,35).map(m=>`<div class="rp-card"><strong>${escapeHtml(m.trainee_name)} × ${escapeHtml(m.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(m.starts_at))} ～ ${escapeHtml(rpV48NormalizeTime(m.ends_at))}</small></div>`).join(''):'候補なし。役割未設定の予定は照合対象外です。');
     const rows=(assigned.assignments||[]).filter(x=>Number(x.program_id)===Number(program.id));
-    done.innerHTML='<h3 style="font-size:18px;margin:12px 0 5px">確定済み '+rows.length+'件</h3>'+(rows.length?rows.map(a=>`<div class="rp-card"><strong>${escapeHtml(a.trainee_name)} × ${escapeHtml(a.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(a.starts_at))}</small></div>`).join(''):'まだ割り振りはありません。');
+    done.innerHTML='<h3 style="font-size:18px;margin:12px 0 5px">確定済み '+rows.length+'件</h3>'+(rows.length?rows.map(a=>`<div class="rp-card"><strong>${escapeHtml(a.trainee_name)} × ${escapeHtml(a.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(a.starts_at))}</small>${rpAssignmentStatus(a)}</div>`).join(''):'まだ割り振りはありません。');
   }catch(e){matches.textContent='照合できませんでした：'+(e.message||'');}
 }
 async function rpAdjustAutoAssign(){
@@ -17126,7 +17148,7 @@ async function rpV50LoadMatches(){
       '<p>該当する候補はありません。希望日時と代表による担当者設定を確認してください。</p>';
     const confirmedRows=(a.assignments||[]).filter(x=>Number(x.program_id)===id);
     confirmed.innerHTML=confirmedRows.length?confirmedRows.map(x=>
-      `<div class="rp-v50-match-row"><div><strong class="rp-v50-match-approved">${escapeHtml(x.trainee_name)} → ${escapeHtml(x.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(x.starts_at))}</small></div><button type="button" class="rp-v50-match-reopen" data-rp-match-reopen="${Number(x.id)}">確定解除・再調整</button></div>`).join(''):'<p>このRPはまだ確定されていません。</p>';
+      `<div class="rp-v50-match-row"><div><strong class="rp-v50-match-approved">${escapeHtml(x.trainee_name)} → ${escapeHtml(x.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(x.starts_at))}</small></div>${rpAssignmentStatus(x)}${x.completed_at?'':`<button type="button" class="rp-v50-match-reopen" data-rp-match-reopen="${Number(x.id)}">確定解除・再調整</button>`}</div>`).join(''):'<p>このRPはまだ確定されていません。</p>';
   }catch(e){if(seq===rpV50MatchLoadSequence)status.textContent='照合できませんでした：'+(e.message||'通信エラー');}
 }
 async function rpV50Approve(index,btn){
@@ -17155,6 +17177,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const btn=e.target.closest('[data-rp-manual-approve]');if(btn)void rpV50Approve(Number(btn.dataset.rpManualApprove),btn);
   });
   document.getElementById('rpConfigMatchConfirmed')?.addEventListener('click',async e=>{
+    const c=e.target.closest('[data-rp-complete]');if(c){void rpSetAssignmentCompleted(c,rpV50LoadMatches);return;}
     const btn=e.target.closest('[data-rp-match-reopen]');if(!btn)return;
     if(!confirm('このRPの確定を解除して、候補の再照合を行いますか？'))return;
     btn.disabled=true;
@@ -17518,7 +17541,7 @@ function clientMailCompletionContext(){
 }
 function clientMailCompletionMessage(completion){
  if(completion?.reason==='retry')return ' '+completion.error;
- if(completion?.completed?.length||completion?.confirmed?.length)return ' 企業対応タスクを完了しました。';
+ if(completion?.completed?.length||completion?.confirmed?.length)return ' 件数条件を達成したタスクが完了しました。';
  if(completion?.reason==='no_matching_task')return ' 対応する未完了の企業対応依頼はありません。';
  return '';
 }
@@ -17564,7 +17587,7 @@ async function clientMailOpen({afterRow=0,priorCompletion=null}={}){
      completion.completed=[...new Set([...(completion.completed||[]),...(priorCompletion.completed||[])])];
      completion.confirmed=[...new Set([...(completion.confirmed||[]),...(priorCompletion.confirmed||[])])];
    }
-   if(completion.completed?.length||completion.confirmed?.length)showToast('企業対応タスクが完了しました。');
+   if(completion.completed?.length||completion.confirmed?.length)showToast('件数条件を達成したタスクが完了しました。');
    const gmail=await portalFetch('/api/client/mail/gmail/status');
    const setup=clientMailEl('clientMailGmailConnect');
    setup.hidden=!Boolean(gmail.can_connect);
