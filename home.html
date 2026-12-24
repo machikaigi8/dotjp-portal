@@ -9562,7 +9562,7 @@ async function clientFormDrain(){
       if(!stillSame())break;
       const attempts=Number(item.attempts||0)+1;
       const blocked=[400,401,403,409].includes(Number(error?.status));
-      try{clientFormQueueWrite({...item,attempts,blocked,nextAt:Date.now()+Math.min(30000,1000*2**Math.min(5,attempts)),error:String(error?.message||error)});}
+      try{clientFormQueueWrite({...item,attempts,blocked,status:Number(error?.status)||0,nextAt:Date.now()+Math.min(30000,1000*2**Math.min(5,attempts)),error:String(error?.message||error)});}
       catch(storageError){console.warn('Form queue retry state could not be saved',storageError);break;}
       console.warn('Form action postponed',error);
     }
@@ -9599,13 +9599,60 @@ function clientFormPump(){
   clientFormQueueRunning=job;return job;
 }
 function clientFormRetryPending(){
-  const items=clientFormQueueItems();
-  if(!items.length)return;
-  const failed=items.filter(x=>x.error);
-  if(failed.length&&!confirm('未反映 '+items.length+'件を再試行します。\n'+failed.slice(0,5).map(x=>x.company+'：'+x.error).join('\n')+(failed.length>5?'\nほか '+(failed.length-5)+'件':'')+'\n企業・担当者が変わった場合は先にスプシを確認してください。'))return;
-  try{for(const x of items)clientFormQueueWrite({...x,blocked:false,nextAt:0,error:''});}
-  catch(error){showToast('再試行を保存できませんでした：'+error.message);return;}
-  syncClientCompanySelection();clientFormSchedule(0);
+  if(!clientFormCanRun()||state.region!==clientFormQueueRegion())return;
+  const region=clientFormQueueRegion(),scope=clientFormQueueScope(region);
+  if(!clientFormQueueItems(region).length)return;
+  let dialog=document.getElementById('clientFormRetryDialog');
+  if(dialog?.open)return;
+  if(dialog)dialog.remove();
+  dialog=document.createElement('dialog');dialog.id='clientFormRetryDialog';
+  dialog.style.cssText='box-sizing:border-box;width:min(580px,calc(100vw - 28px));max-width:100%;max-height:85dvh;overflow:auto;border:1px solid #bfc5df;border-radius:12px;background:#fff;color:#172139;font:16px/1.5 Inter,sans-serif;padding:18px;z-index:100000';
+  const valid=()=>clientFormCanRun()&&state.region===region&&clientFormQueueScope(region)===scope;
+  const element=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+  const button=(label,onClick,primary=false)=>{const b=element('button',label);b.type='button';b.style.cssText='font:600 15px/1.3 Inter,sans-serif;min-height:42px;padding:8px 12px;border:1px solid #a8b5d3;border-radius:6px;cursor:pointer;background:'+(primary?'#285fa9;color:#fff':'#f4f6fc;color:#1d427b');b.addEventListener('click',onClick);return b;};
+  const retry=ids=>{
+    if(!valid()){dialog.close();return;}
+    try{for(const x of clientFormQueueItems(region))if(ids.has(x.id)&&x.blocked)clientFormQueueWrite({...x,blocked:false,nextAt:0,error:'',status:0,resolution:''});}
+    catch(error){showToast('再試行を保存できませんでした：'+error.message);return;}
+    dialog.close();syncClientCompanySelection();clientFormSchedule(0);
+    showToast('スプシへの反映を再試行します');
+  };
+  const render=()=>{
+    if(!valid()){dialog.close();return;}
+    dialog.replaceChildren();
+    const items=clientFormQueueItems(region),blocked=items.filter(x=>x.blocked);
+    const heading=element('h2','お問い合わせ処理の状況');heading.style.cssText='font-size:20px;margin:0 0 8px';dialog.setAttribute('aria-label',heading.textContent);dialog.append(heading);
+    dialog.append(element('p','反映待ち '+(items.length-blocked.length)+'件 ／ 要確認 '+blocked.length+'件。外部のお問い合わせフォームを再送信する処理ではありません。'));
+    if(blocked.length)dialog.append(button('要確認の処理を一括再試行',()=>retry(new Set(blocked.map(x=>x.id))),true));
+    for(const item of items){
+      const box=element('section');box.style.cssText='border:1px solid #d4daea;border-radius:7px;margin:10px 0;padding:10px;overflow-wrap:anywhere';
+      box.append(element('strong',item.company+'（'+item.row+'行目）'));
+      box.append(element('div',(item.action==='sent'?'送信済み':'該当なし')+' ／ '+(item.blocked?'要確認':'反映待ち')));
+      if(item.error)box.append(element('p',item.error));
+      if(item.blocked){
+        const actions=element('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+        actions.append(button('この企業を再試行',()=>retry(new Set([item.id]))));
+        if(Number(item.status)===409||(!item.status&&/スプシで確認|処理記録|対応記録|既存の結果|連携先のスプシ/.test(item.error||''))){
+          actions.append(button('確認済み・保留解除',()=>{
+            if(!valid()){dialog.close();return;}
+            const current=clientFormQueueItems(region).find(x=>x.id===item.id);
+            if(!current?.blocked){render();return;}
+            if(!confirm(current.company+'（'+current.row+'行目）のスプシ・対応状況を確認済みですか？\nこの端末の未反映処理だけを解除します。スプシ・実績は書き換えず、未対応の企業は一覧へ再表示される場合があります。'))return;
+            try{
+              clientFormQueueWrite({...current,resolution:'discarded'});
+              localStorage.removeItem(clientFormQueuePrefix(region)+current.id);
+            }catch(error){showToast('保留解除に失敗しました：'+error.message);return;}
+            syncClientCompanySelection();void loadClientCompanies(true,true);render();
+          }));
+        }
+        box.append(actions);
+      }
+      dialog.append(box);
+    }
+    if(!items.length)dialog.append(element('p','未反映の処理はありません。'));
+    dialog.append(button('閉じる',()=>dialog.close()));
+  };
+  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();render();
 }
 function enqueueClientFormAction(action){
   if(clientMarkSentBusy||state.supportMode||state.preferredRegion!==state.region||portalReportBusy||portalIdleBusy||clientFormLogoutPending)return;
@@ -9708,7 +9755,7 @@ function syncClientCompanySelection() {
     const base=count.textContent,failed=pending.filter(x=>x.error);
     count.textContent='';
     if(failed.length){
-      const retry=document.createElement('button');retry.type='button';retry.textContent='未反映 '+pending.length+'件・再試行';retry.title=failed[0].company+'：'+failed[0].error;
+      const retry=document.createElement('button');retry.type='button';retry.textContent='未反映 '+pending.length+'件・確認／再試行';retry.title=failed[0].company+'：'+failed[0].error;
       retry.style.cssText='font:inherit;font-size:0.9em;color:#235cbd;background:transparent;border:0;text-decoration:underline;padding:0 5px 0 0;cursor:pointer';
       retry.disabled=notWritable;retry.addEventListener('click',clientFormRetryPending);count.appendChild(retry);
       count.appendChild(document.createTextNode(' ／ '+base));
@@ -10018,7 +10065,7 @@ function wireActions() {
     if(!state.user?.email||state.supportMode||!event.key?.startsWith(clientFormQueuePrefix()))return;
     if(event.newValue===null&&event.oldValue){
       const item=parseJson(event.oldValue,null);
-      if(item?.region===clientFormQueueRegion())clientFormAcknowledged.add(clientFormRowKey(item.row,item.company,item.region,item.source));
+      if(item?.region===clientFormQueueRegion()&&item.resolution!=='discarded')clientFormAcknowledged.add(clientFormRowKey(item.row,item.company,item.region,item.source));
     }
     if(state.region===clientFormQueueRegion())syncClientCompanySelection();
     clientFormSchedule(0);
