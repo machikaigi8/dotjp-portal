@@ -4774,6 +4774,17 @@ button.summary-task-row[data-open-request-task] .summary-task-title::after {
 .rp-manual-actions button:disabled{opacity:.6;cursor:default}
 .rp-manual-status{flex:1;min-width:160px;color:#466084;font-size:14px}
 .rp-program-item .rp-config-actions button[data-rp-manual-add]{background:#e8f1ff;color:#214e9f;border-color:#abc3ec}
+.rp-program-item>div:first-child{min-width:0;overflow-wrap:anywhere}
+.rp-program-completed{font-size:15px;color:#244969!important;line-height:1.45}
+.rp-program-completed strong{display:block;font-size:16px;color:#124e90}
+.rp-program-completed span{display:block;white-space:normal;overflow-wrap:anywhere}
+#rpConfigMatchConfirmed{max-height:none;overflow:visible}
+#rpConfigMatchConfirmed .rp-history-heading{font-size:17px;margin:6px 0 0;color:#25466f}
+#rpConfigMatchConfirmed .rp-v50-match-row{flex-wrap:wrap}
+#rpConfigMatchConfirmed .rp-v50-match-row>div{flex:1;min-width:150px;overflow-wrap:anywhere}
+#rpConfigMatchConfirmed .rp-history-completed{border-left:4px solid #215eac}
+.rp-week-board .rp-event-completed{background:#d8e8ff;border:2px solid #215eac;color:#153e72}
+
 
 
 /* v52: Temporary personal-only RP transfer, no change to original schedule or Sheets. */
@@ -8881,9 +8892,7 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
               <div id="rpConfigList" class="rp-program-list">読み込み中…</div>
               <section id="rpConfigMatching" hidden aria-label="RPの自動照合候補と手動承認">
                 <div class="rp-v50-match-head"><h3 id="rpConfigMatchTitle">RPの候補</h3><button id="rpConfigMatchClose" type="button">閉じる</button></div>
-                <p id="rpConfigMatchStatus">候補は自動で提示されます。代表が承認するまで確定されません。</p>
-                <div id="rpConfigMatchCandidates" class="rp-v50-match-list"></div>
-                <div class="rp-manual-head"><h3>調整済み・実施済みRP</h3><button type="button" id="rpManualCompletedOpen">＋ 実施済みを手動追加</button></div>
+                <div class="rp-manual-head"><h3>調整済み・実施済みRP</h3><div class="rp-config-actions"><button type="button" id="rpConfigHistoryReload">一覧を更新</button><button type="button" id="rpManualCompletedOpen">＋ 実施済みを手動追加</button></div></div>
                 <form id="rpManualCompletedForm" class="rp-manual-form" hidden>
                   <div class="rp-manual-grid">
                     <label>受講者<select id="rpManualTrainee" required></select></label>
@@ -8893,7 +8902,10 @@ html[data-portal-layout="mobile"] .line-manual-member-list{grid-template-columns
                   </div>
                   <div class="rp-manual-actions"><span id="rpManualCompletedStatus" class="rp-manual-status" role="status" aria-live="polite"></span><button type="button" id="rpManualCompletedCancel">閉じる</button><button type="submit" id="rpManualCompletedSave">実施済みとして登録</button></div>
                 </form>
-                <div id="rpConfigMatchConfirmed" class="rp-v50-match-list"></div>
+                <div id="rpConfigMatchConfirmed" class="rp-v50-match-list" aria-live="polite"></div>
+                <h3 style="font-size:19px;margin:18px 0 5px">日程調整候補</h3>
+                <p id="rpConfigMatchStatus">候補は自動で提示されます。代表が承認するまで確定されません。</p>
+                <div id="rpConfigMatchCandidates" class="rp-v50-match-list"></div>
               </section>
             </section>
           </div>
@@ -16877,17 +16889,17 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 
 // RP configuration in representative view and date-candidate adjustment in schedule view.
-let rpV48Programs=[], rpV48Roster=[], rpV48Candidates=[], rpV48ConfigEditId=0, rpV48LastRegion='';
+let rpV48Programs=[], rpV48Roster=[], rpV48Candidates=[], rpV48ConfigEditId=0, rpV48LastRegion='',rpV48ConfigSequence=0;
 function rpV48Manager(){return Boolean(state.preferredRegion&&state.region===state.preferredRegion&&!state.supportMode)}
 function rpV48ActiveProgram(){return rpV48Programs.find(p=>String(p.id)===document.getElementById('rpAdjustProgram').value)}
 function rpV48NormalizeTime(value){try{return candidateFormatJst(value)}catch{return String(value||'')}}
-async function rpConfigLoad(){
-  const region=state.region,rosterBox=document.getElementById('rpConfigTrainers');
+async function rpConfigLoad(force=false){
+  const region=state.region,seq=++rpV48ConfigSequence,rosterBox=document.getElementById('rpConfigTrainers');
   try{
     const [roster,progs]=await Promise.all([
       portalFetch('/api/rp/roster?region='+encodeURIComponent(region)),
-      portalFetch('/api/rp/programs?region='+encodeURIComponent(region))]);
-    if(region!==state.region)return;
+      portalFetch('/api/rp/programs?region='+encodeURIComponent(region)+(force?'&reload='+Date.now():''))]);
+    if(region!==state.region||seq!==rpV48ConfigSequence)return;
     rpV48Roster=roster.people||[];rpV48Programs=progs.programs||[];
     if(rpV48LastRegion!==region){rpV48ConfigEditId=0;rpV48LastRegion=region;
       rpV50EditingProgramId=0;rpV50MatchLoadSequence++;document.getElementById('rpConfigMatching').hidden=true;}
@@ -16896,9 +16908,11 @@ async function rpConfigLoad(){
     rosterBox.innerHTML=rpV48Roster.length?rpV48Roster.map(p=>`<label><input type="checkbox" value="${escapeHtml(p.email)}" ${selected.has(p.email)?'checked':''}>${escapeHtml(p.name)}</label>`).join(''):'所属地域の名簿にスタッフがいません。';
     document.getElementById('rpConfigList').innerHTML=rpV48Programs.length?rpV48Programs.map(p=>{
       const names=(p.trainers||[]).map(e=>rpV48Roster.find(r=>r.email.toLowerCase()===e.toLowerCase())?.name||e).join('、');
-      return `<div class="rp-program-item"><div><strong>${escapeHtml(p.title)}（${Number(p.minutes)}分）</strong><small>担当：${escapeHtml(names)}</small></div><div class="rp-config-actions"><button type="button" data-rp-match-edit="${p.id}">編集</button>${rpV48Manager()?`<button type="button" data-rp-manual-add="${p.id}">実施済み追加</button>`:''}<button type="button" data-rp-config-edit="${p.id}">設定変更</button><button type="button" data-rp-config-delete="${p.id}">削除</button></div></div>`;
+      const people=Array.isArray(p.completed_people)?p.completed_people:null;
+      const completed=people?`<small class="rp-program-completed"><strong>実施済み ${people.length}名（${people.reduce((n,x)=>n+(Number(x.count)||0),0)}件）</strong>${people.length?`<span>${people.map(x=>escapeHtml(String(x.name||x.email))).join('、')}</span>`:'<span>まだ実施済みの受講者はいません</span>'}</small>`:'<small>実施済み履歴の取得にはWorkerの更新が必要です</small>';
+      return `<div class="rp-program-item"><div><strong>${escapeHtml(p.title)}（${Number(p.minutes)}分）</strong><small>担当：${escapeHtml(names)}</small>${completed}</div><div class="rp-config-actions"><button type="button" data-rp-match-edit="${p.id}">編集</button>${rpV48Manager()?`<button type="button" data-rp-manual-add="${p.id}">実施済み追加</button>`:''}<button type="button" data-rp-config-edit="${p.id}">設定変更</button><button type="button" data-rp-config-delete="${p.id}">削除</button></div></div>`;
     }).join(''):'まだRPの設定はありません。';
-  }catch(e){rosterBox.textContent='読み込めませんでした：'+(e.message||'');}
+  }catch(e){if(region===state.region&&seq===rpV48ConfigSequence)rosterBox.textContent='読み込めませんでした：'+(e.message||'');}
 }
 async function rpConfigSave(event){event.preventDefault();
   const title=document.getElementById('rpConfigTitle').value.trim(),minutes=Number(document.getElementById('rpConfigDuration').value);
@@ -17223,9 +17237,9 @@ function rpWeekDrawEvents(range){
   for(const a of rpWeekAssignments){
     items.push({starts_at:a.starts_at,ends_at:a.ends_at,
       user_email:a.trainee_email,label:a.trainee_name||a.trainee_email,
-      text:'RP確定',trainer:a.trainer_name||a.trainer_email,status:'confirmed',
+      text:a.completed_at?'RP実施済み':'RP確定',trainer:a.trainer_name||a.trainer_email,status:'confirmed',completed:Boolean(a.completed_at),
       assignment_id:Number(a.id||0),trainer_email:a.trainer_email,trainee_email:a.trainee_email,
-      tooltip:`確定済み｜受講：${a.trainee_name||a.trainee_email}｜担当：${a.trainer_name||a.trainer_email}`});
+      tooltip:`${a.completed_at?'実施済み':'確定済み'}｜受講：${a.trainee_name||a.trainee_email}｜担当：${a.trainer_name||a.trainer_email}`});
   }
   const byDay=new Map();
   for(const item of items){
@@ -17244,7 +17258,7 @@ function rpWeekDrawEvents(range){
     const left=170+p.__day*170+p.__lane*width;
     const top=58+(start-540)/60*56;
     const height=Math.max(18,(end-start)/60*56);
-    const cls=p.status==='confirmed'?'rp-event-confirmed':'rp-event-pending';
+    const cls=p.status==='confirmed'?(p.completed?'rp-event-completed':'rp-event-confirmed'):'rp-event-pending';
     const mine=p.status==='pending' && String(p.plan_owner_email||'').trim().toLowerCase()===String(state.user?.email||'').trim().toLowerCase();
     const isLegacyLocked=Boolean(p.source_plan_id)&&rpWeekAssignments.some(a=>
       (String(a.trainee_email||'').toLowerCase()===String(p.user_email||'').toLowerCase()||
@@ -17318,9 +17332,9 @@ async function rpManualCompletedSubmit(event){
     if(!same())return;
     const message=result.already?'このRPはすでに実施済みです。':result.updated?'調整済みのRPを実施済みにしました。':'実施済みRPを登録しました。';
     status.textContent=message;showToast(message);
-    // Continue adding other trainees without re-entering the same trainer/time.
     document.getElementById('rpManualTrainee').value='';
-    await rpV50LoadConfirmed(true);
+    const [visible]=await Promise.all([rpV50LoadConfirmed(true,result.assignment,Number(result.id)),rpConfigLoad(true)]);
+    if(same()&&!visible)status.textContent='登録結果は保存されていますが、一覧の再取得に失敗しました。「一覧を更新」を押してください。';
   }catch(error){if(same())status.textContent=error.message||'登録できませんでした。もう一度お試しください。';}
   finally{rpManualCompletedBusy=false;button.disabled=false;}
 }
@@ -17335,17 +17349,35 @@ async function rpV50OpenMatch(id,manual=false){
   document.getElementById('rpConfigMatching').scrollIntoView({block:'nearest',behavior:'smooth'});
   await rpV50LoadMatches();
 }
-async function rpV50LoadConfirmed(force=false){
-  const id=rpV50EditingProgramId,seq=++rpV50ConfirmedLoadSequence,region=state.region;
-  if(!id)return;
+
+function rpV50RenderConfirmed(rows){
   const confirmed=document.getElementById('rpConfigMatchConfirmed');
+  const completed=rows.filter(x=>Boolean(x.completed_at)).sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at)||Number(b.id)-Number(a.id));
+  const pending=rows.filter(x=>!x.completed_at).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+  const row=x=>`<div class="rp-v50-match-row${x.completed_at?' rp-history-completed':''}"><div><strong class="rp-v50-match-approved">${escapeHtml(x.trainee_name||x.trainee_email)} → ${escapeHtml(x.trainer_name||x.trainer_email)}</strong><small>${escapeHtml(rpV48NormalizeTime(x.starts_at))} ～ ${escapeHtml(rpV48NormalizeTime(x.ends_at))}</small></div>${rpAssignmentStatus(x)}${x.completed_at?'':`<button type="button" class="rp-v50-match-reopen" data-rp-match-reopen="${Number(x.id)}">確定解除・再調整</button>`}</div>`;
+  confirmed.innerHTML=`<h4 class="rp-history-heading">実施済み ${new Set(completed.map(x=>String(x.trainee_email||x.trainee_name).toLowerCase())).size}名・${completed.length}件</h4>`+(completed.length?completed.map(row).join(''):'<p>実施済みのRPはありません。</p>')+`<h4 class="rp-history-heading">調整済み・実施未登録 ${pending.length}件</h4>`+(pending.length?pending.map(row).join(''):'<p>調整済みの未完了RPはありません。</p>');
+}
+async function rpV50LoadConfirmed(force=false,saved=null,expectedId=0){
+  const id=rpV50EditingProgramId,seq=++rpV50ConfirmedLoadSequence,region=state.region;
+  if(!id)return false;
+  const confirmed=document.getElementById('rpConfigMatchConfirmed');
+  const verified=saved&&Number(saved.id)>0&&Number(saved.id)===expectedId&&Number(saved.program_id)===id&&saved.region===region&&saved.completed_at?saved:null;
+  if(verified)rpV50RenderConfirmed([verified]);
   try{
     const a=await portalFetch('/api/rp/assignments?'+new URLSearchParams({region,program_id:id,...(force?{reload:String(Date.now())}:{})}));
-    if(seq!==rpV50ConfirmedLoadSequence||id!==rpV50EditingProgramId||region!==state.region)return;
+    if(seq!==rpV50ConfirmedLoadSequence||id!==rpV50EditingProgramId||region!==state.region)return false;
     const rows=(a.assignments||[]).filter(x=>Number(x.program_id)===id);
-    confirmed.innerHTML=rows.length?rows.map(x=>
-      `<div class="rp-v50-match-row"><div><strong class="rp-v50-match-approved">${escapeHtml(x.trainee_name)} → ${escapeHtml(x.trainer_name)}</strong><small>${escapeHtml(rpV48NormalizeTime(x.starts_at))} ～ ${escapeHtml(rpV48NormalizeTime(x.ends_at))}</small></div>${rpAssignmentStatus(x)}${x.completed_at?'':`<button type="button" class="rp-v50-match-reopen" data-rp-match-reopen="${Number(x.id)}">確定解除・再調整</button>`}</div>`).join(''):'<p>このRPはまだ確定されていません。</p>';
-  }catch(e){if(seq===rpV50ConfirmedLoadSequence&&id===rpV50EditingProgramId&&region===state.region)confirmed.textContent='実施済み・調整済みRPを取得できませんでした：'+(e.message||'通信エラー');}
+    const listed=!expectedId||rows.some(x=>Number(x.id)===expectedId&&x.completed_at);
+    if(verified&&!rows.some(x=>Number(x.id)===expectedId))rows.unshift(verified);
+    rpV50RenderConfirmed(rows);
+    return listed;
+  }catch(e){
+    if(seq===rpV50ConfirmedLoadSequence&&id===rpV50EditingProgramId&&region===state.region){
+      if(verified){const notice=document.createElement('p');notice.textContent='登録済みの1件を表示しています。他の履歴は一覧を更新してください。';confirmed.insertBefore(notice,confirmed.firstChild);}
+      else confirmed.textContent='実施済み・調整済みRPを取得できませんでした：'+(e.message||'通信エラー');
+    }
+    return false;
+  }
 }
 async function rpV50LoadMatches(){
   const id=rpV50EditingProgramId,seq=++rpV50MatchLoadSequence,region=state.region;
@@ -17385,6 +17417,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     document.getElementById(id)?.addEventListener('click',fn);
   }
   document.getElementById('rpManualCompletedOpen')?.addEventListener('click',rpManualCompletedOpen);
+  document.getElementById('rpConfigHistoryReload')?.addEventListener('click',()=>{void rpV50LoadConfirmed(true);void rpConfigLoad(true);});
   document.getElementById('rpManualCompletedCancel')?.addEventListener('click',()=>{if(!rpManualCompletedBusy)document.getElementById('rpManualCompletedForm').hidden=true;});
   document.getElementById('rpManualCompletedForm')?.addEventListener('submit',rpManualCompletedSubmit);
   document.getElementById('rpConfigMatchClose')?.addEventListener('click',()=>{
@@ -17396,7 +17429,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const btn=e.target.closest('[data-rp-manual-approve]');if(btn)void rpV50Approve(Number(btn.dataset.rpManualApprove),btn);
   });
   document.getElementById('rpConfigMatchConfirmed')?.addEventListener('click',async e=>{
-    const c=e.target.closest('[data-rp-complete]');if(c){void rpSetAssignmentCompleted(c,rpV50LoadConfirmed);return;}
+    const c=e.target.closest('[data-rp-complete]');if(c){void rpSetAssignmentCompleted(c,()=>Promise.all([rpV50LoadConfirmed(true),rpConfigLoad(true)]));return;}
     const btn=e.target.closest('[data-rp-match-reopen]');if(!btn)return;
     if(!confirm('このRPの確定を解除して、候補の再照合を行いますか？'))return;
     btn.disabled=true;
